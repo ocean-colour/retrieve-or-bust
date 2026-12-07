@@ -939,7 +939,7 @@ Recommendation: **(a) P2**. P2c's gain is 0.03 pp and is paid for in the
 water it was not fitted on. PACE5 gives up 0.5 pp of median, the red, and
 1 pp of L23 for bright water.
 
-**JXP:**
+**JXP:**  Agreed, let's ship (a) P2
 
 **Q28. The polynomial degree.** The rule (task 4): the lowest degree within
 0.05 pp of the node table at every sun 0–70°. Largest |Δ| with equal sun
@@ -967,7 +967,7 @@ Options: (a) degree 3; (b) degree 5. Recommendation: **(a)**, the rule's
 answer. If PACE5 is chosen in Q27, still (a), with θs = 0 weighted 4× so
 that the rule holds as written.
 
-**JXP:**
+**JXP:** (a)
 
 **Q29. How heavily is θs = 0 weighted?** Q21 says more heavily. Task 3
 measured four amounts. For the P2 cubic (P2c is the same within 0.002 pp):
@@ -991,7 +991,7 @@ measured four amounts. For the P2 cubic (P2c is the same within 0.002 pp):
 
 Options: (a) 2×; (b) 4×; (c) 8×; (d) exact. Recommendation: **(d)**.
 
-**JXP:**
+**JXP:** (d)
 
 **Q30. The task-6 gate, restated.** For the recommendations above (P2,
 cubic, θs = 0 exact), at nadir, suns 0–70°, realisation split held out, all
@@ -1017,7 +1017,7 @@ Options: (a) the numbers above, with L23 required below 2.90% pooled **and**
 at each of the three suns; (b) the numbers above, L23 pooled only.
 Recommendation: **(a)**.
 
-**JXP:**
+**JXP:** (a)
 
 **Q31. Does any ceiling reopen Q4 or Q5?** You chose (a) for both. What
 task 3 measured against the P2 node table (1.16 / 3.77, 40 numbers):
@@ -1067,7 +1067,7 @@ and cite. If the aim were the best nadir model whatever its form, (b) is
 the option to take, and it costs one short task. (c) is not supported by
 the numbers.
 
-**JXP:**
+**JXP:** Agreed, let's ship (a)
 
 **Q32. The water model the shipped model is documented with.** The model
 takes bb<sub>w</sub> as an input and is fitted with the files' own (Q9).
@@ -1086,7 +1086,7 @@ by 800 nm. Options:
 
 Recommendation: **(a)**.
 
-**JXP:**
+**JXP:** (a)
 
 *Not asked, taken as decided.*
 - *Above 70° the polynomial is evaluated as fitted (extrapolated), with a
