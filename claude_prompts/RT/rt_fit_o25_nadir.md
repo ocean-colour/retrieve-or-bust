@@ -860,7 +860,7 @@ Recommendation: **(a) and (b)**. Each is one closed-form fit (seconds), so
 task 2 can report both and task 4 can choose from the numbers. If you have a
 firm intent, pick the one that matches it.
 
-**JXP:**
+**JXP:**  Use (c), ie. drop (d)
 
 ### Design
 
