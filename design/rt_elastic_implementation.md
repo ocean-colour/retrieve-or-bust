@@ -3929,6 +3929,79 @@ what M8 measured (the node refit reads 1.16% median in `Rrs` at nadir, held
 out, against 3.09% as published and 4.91% for ZTT (PB24_nadir)), six draft
 tasks and questions Q1–Q16. M9's record will be §7d.
 
+## 7d. M9 — the O25 form at nadir
+
+*Status: in progress (task 1 of 7 done, 2026-12-07; §7d.1). Decisions Q1–Q24 and
+the tasks are in
+[`claude_prompts/RT/rt_fit_o25_nadir.md`](../claude_prompts/RT/rt_fit_o25_nadir.md).*
+
+M9 takes the O25 form (Pitarch et al. 2025), refit per node already the best
+elastic model scored on PB24 at nadir (1.16% median in `Rrs`, held out), and
+optimises it for nadir viewing: the fitting objective, and G's smooth in θs.
+The four-coefficient, wavelength-independent form is kept (Q4 (a), Q5 (a)).
+
+### 7d.1 Task 1 as built — the O25 module, and the nadir code in the package
+
+2026-12-07 (Opus 5.5). A refactor: **no number moved.**
+
+**The O25 code** (Q12, Q19 (b)). Everything O25 left
+`robust/rt/baselines.py` for a new `robust/rt/o25.py`, verbatim but for its
+docstring: `O25_L23_REFIT`, `O25_RRS_CEILING`, `o25_coefficients`,
+`Rrs_o25`, `rrs_o25`, `fit_o25`, `O25Table`, `fit_o25_table`, and the
+published-LUT reader (`O25_DIR_ENV`, `O25_PUBLISHED_*`, `o25_checkout_dir`,
+`o25_published_table`). `baselines` keeps standard Gordon and re-exports
+nothing. Every importer now uses `from robust.rt import o25 as O25`: the
+tests (`test_conventions`, `test_o25_published`, `test_pb24_baseline`,
+`test_validation`, `conftest.o25_checkout_available`) and seven `design/py`
+scripts (`reproduce_o25`, `run_pb24_baseline`, `run_pb24_validation`,
+`run_validation`, `run_ztt_l23`, `train_emulator_pb24`,
+`fit_ztt_pb24_angular`). `robust.rt.__init__` imports `o25`; the Sphinx API
+page and `docs/model/{baselines,overview}.md` point at the new module. The
+30 O25 tests of `test_baselines.py` moved to `test_o25.py` unchanged (19 stay;
+49 before). `hybrid.py` and `validation.py` mention O25 only in prose, which
+needed no change. Two strings that `reproduce_o25.py` writes into its
+committed report still say `baselines.o25_published_table`; they were left,
+because changing them would break its byte-for-byte `--check`.
+
+**The nadir code** (Q15 (b)), from `design/py/fit_ztt_pb24_nadir.py`:
+
+- `robust.rt.data.pb24`: `NadirBatch` (`(n, S, W)` reflectances, H, KLu,
+  µd; `(n, W)` a, bb_w, bb_p, B_p; `(n, W, 2)` the FF mixture; `window`,
+  `take`, and `iops()`/`phase_params()`/`geometry()` flattened
+  realisation-major over `n·S` rows), `load_nadir`, `nadir_azimuth_spread`,
+  `split_realisations`, `NADIR_IOP_FIELDS`. The batch holds only dataset
+  quantities. ZTT's pieces (Equation (12), ψ, KLu/a, Gordon) stay in the
+  script, whose `Nadir` now subclasses `NadirBatch` and extends `_subset`.
+- `robust.rt.validation`: `error_stats` (was `stat`), `bin_labels`,
+  `bin_index`, `nadir_summary` (was `summary`; the bins, classes and an
+  optional domain are now arguments, so O25 can be scored without ZTT's
+  bb/a domain), `l23_zenith_scores` (the scoring half of the L23 check), and
+  the bins `NADIR_{BBA,ETA,BP}_EDGES`.
+- `robust.rt.conventions`: `fit_nadir_transfers`, `apply_nadir_transfer`,
+  `nadir_transfers` and the two shipped-transfer names. They went to
+  `conventions` rather than `validation` because the Fresnel fit they wrap
+  lives there.
+
+The script imports them back; its `raw_iops_of` is gone (the probes read the
+batch's own IOPs, the same arithmetic) and `B_p` is `(n, W)` (it was
+`(n, 1, W)`).
+
+**Tests.** `test_pb24_nadir.py`, 14 functions (15 cases), on the cache
+miniature and synthetic data, no `$OS_COLOR`: shapes; IOPs as component sums;
+`rrs`/`Rrs` read at the nadir node, with an azimuth spread of 0; agreement
+with `load_batch`'s θv = 0 samples; `take`; ascending ids; container order;
+the committed splits; the scoring against hand-computed answers; and the
+nadir transfer, which a refit recovers and which equals the shipped
+`FresnelTransfer` at nadir to 1e-12.
+
+**Gate: passed.** `fit_ztt_pb24_nadir.py --check` identical and
+`reproduce_o25.py --check` byte-identical (all three files). The suite: 946
+passed, 5 skipped with the data (931 passed, 5 skipped before; the 15 new are
+`test_pb24_nadir.py`); 862 passed, 89 skipped, none failed with `$OS_COLOR`
+and `$PAB_DATA_DIR` unset and `$O25_DIR` pointing nowhere. ruff check and
+format clean on `robust` and `design`. No O25 identifier is left in
+`baselines.py` (its docstring names the new module and the prompt doc).
+
 ## 8. Cross-cutting conventions (as implemented)
 
 ### 8.0 The frozen `forward` API (M5 task 15)
@@ -4053,14 +4126,16 @@ robust/
   __init__.py          ✅ package root (pre-existing)
   rt/
     __init__.py        ✅ submodule imports + forward() re-export
-    conventions.py     ✅ M1  A/B, Rrs<->rrs, grid, bb_w, validators
+    conventions.py     ✅ M1  A/B, Rrs<->rrs, grid, bb_w, validators;
+                             M8: FresnelTransfer; M9: the nadir transfer (§7d.1)
     types.py           ✅ M1  IOPs / PhaseParams / Geometry pytrees
     data/
       __init__.py      ✅ re-exports l23
       l23.py           ✅ M1  L23 elastic batches + seeded splits;
                              M7: depth-profile product, FF fields (§7b.5-6)
       pb24.py          ✅ M5  PB24 batches; M8: on the caches, above-water
-                             geometry, Fresnel check, saved splits (§7c.3)
+                             geometry, Fresnel check, saved splits (§7c.3);
+                             M9: NadirBatch, load_nadir, split_realisations (§7d.1)
       pb24_cache.py    ✅ M8  PB24 memmap caches: build/open/verify (§7c.2)
       pb24_eigen.py    ✅ M8  the eigen µ∞ product: save/load (§7c.6)
     ztt.py             ✅ M2  ZTT; M7: variant="l23" (default) / "tt2017",
@@ -4073,9 +4148,12 @@ robust/
                              M7: backbone_variant (§7b.8)
     hybrid.py          ✅ M3  forward()/rrs_forward(), MODES, DomainWarning,
                              on_out_of_domain policy (M4)
-    validation.py      ✅ M4  rrms(); per-λ/zenith/B_p, throughput, grads
-    baselines.py       ✅ M4  standard Gordon + O25 refit (PR05: see §6.4);
-                             M8: o25_published_table, fit_o25_table(rrs_max=) (§7c.5)
+    validation.py      ✅ M4  rrms(); per-λ/zenith/B_p, throughput, grads;
+                             M9: error_stats, nadir_summary, l23_zenith_scores (§7d.1)
+    baselines.py       ✅ M2  standard Gordon (PR05: see §6.4); O25 moved out in M9
+    o25.py             ✅ M4  O25 (moved from baselines in M9, §7d.1): the L23
+                             refit, O25Table, fit_o25_table(rrs_max=),
+                             o25_published_table (§7c.5)
     files/
       emulator_l23.npz ✅ M3  trained MLP(16,16) weights (6.5 kB, committed)
       diffuse_fraction_pb24.npz ✅ M8 PB24's H(θs′, λ), 10 × 451 (17 kB; §7c.8)
@@ -4105,6 +4183,8 @@ robust/
     files/pb24_cache_small.zip ✅ M8 2.2 MB zip, 3 realisations, 4-D at every 10th band
     files/ztt_nadir_reference.npz ✅ M8 pre-task-4 nadir outputs (θv = 0 bit-identity gate)
     test_o25_published.py ✅ M8 15 tests — task 5 (published LUT reader, rrs_max)
+    test_o25.py        ✅ M9 the O25 half of test_baselines.py, moved (§7d.1)
+    test_pb24_nadir.py ✅ M9 the nadir batch, scoring and transfer (§7d.1)
 
 design/py/
   train_emulator.py          ✅ M3 real training run (~60 s; --dry-run, --out)

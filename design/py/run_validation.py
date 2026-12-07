@@ -61,6 +61,7 @@ from robust.rt import emulator as E  # noqa: E402
 from robust.rt import hybrid as H  # noqa: E402
 from robust.rt import inelastic as INE  # noqa: E402
 from robust.rt import inelastic_corr as IC  # noqa: E402
+from robust.rt import o25 as O25  # noqa: E402
 from robust.rt import validation as V  # noqa: E402
 from robust.rt import ztt as Z  # noqa: E402
 from robust.rt.data import l23 as L  # noqa: E402
@@ -71,7 +72,7 @@ OUT_DIR = Path(__file__).resolve().parents[1] / "validation"
 
 #: Solar zenith to check O25's gradient at — deliberately *between* its table nodes.
 #: L23's own angles are the nodes, where a piecewise-linear lookup has a kink and a
-#: central difference is meaningless (see ``baselines.o25_coefficients``).
+#: central difference is meaningless (see ``o25.o25_coefficients``).
 GRADIENT_CHECK_ZENITH = 45.0
 
 
@@ -294,7 +295,7 @@ def build_models(batch, splits, *, steps: int, seed: int):
     models = {
         "standard Gordon": B.rrs_gordon(*args),
         "ZTT backbone": rrs_ztt,
-        "O25 form, refit on L23": B.rrs_o25(*args),
+        "O25 form, refit on L23": O25.rrs_o25(*args),
         "hybrid, linear": rrs_ztt * (1.0 + lin_em.relative_delta(*args)),
         "hybrid, MLP": rrs_ztt * (1.0 + mlp_em.relative_delta(*args)),
     }
@@ -319,10 +320,10 @@ def zenith_study(batch, splits, truth, rrs_ztt, seeds, *, steps: int):
         rows.append((name, float(V.rrms(truth[test], pred[test])), None, None))
 
     # O25 refit on 0/30 only: its lookup then has no 60 deg row and clamps to 30 deg.
-    o25_rows = B.fit_o25(
+    o25_rows = O25.fit_o25(
         batch.iops, batch.Rrs, batch.geometry, train=train, zeniths=(0.0, 30.0)
     )
-    o25 = B.rrs_o25(*args, coeffs=o25_rows)
+    o25 = O25.rrs_o25(*args, coeffs=o25_rows)
     rows.append(
         ("O25 form, refit on 0/30", float(V.rrms(truth[test], o25[test])), None, None)
     )
@@ -1076,7 +1077,7 @@ def main() -> int:
             "ZTT backbone",
             lambda i, p, g, w: Z.rrs_ZTT(i, p, g, w, variant="tt2017"),
         ),
-        ("O25 form", lambda i, p, g, w: B.rrs_o25(i, p, g, w)),
+        ("O25 form", lambda i, p, g, w: O25.rrs_o25(i, p, g, w)),
         (
             "hybrid, MLP",
             lambda i, p, g, w: H.rrs_forward(
@@ -1127,7 +1128,7 @@ def main() -> int:
                 "ZTT backbone",
                 lambda i, p, g, w: Z.rrs_ZTT(i, p, g, w, variant="tt2017"),
             ),
-            ("O25 form", lambda i, p, g, w: B.rrs_o25(i, p, g, w)),
+            ("O25 form", lambda i, p, g, w: O25.rrs_o25(i, p, g, w)),
             (
                 "hybrid, MLP",
                 lambda i, p, g, w: H.rrs_forward(

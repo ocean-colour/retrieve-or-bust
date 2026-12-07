@@ -268,7 +268,7 @@ def test_the_markdown_is_built_from_the_csvs(baseline_run):
 
 def test_the_streamed_o25_fit_is_fit_o25_tables(baseline_run, pb24_cache_dir):
     """The runner's float64 normal equations solve fit_o25_table's problem."""
-    from robust.rt import baselines as B
+    from robust.rt import o25 as O25
     from robust.rt.data import pb24 as P
     from robust.rt.types import Geometry, IOPs
 
@@ -292,7 +292,7 @@ def test_the_streamed_o25_fit_is_fit_o25_tables(baseline_run, pb24_cache_dir):
     for name, kind, weighted, rrs_max in R.O25_FITS:
         mine = R.solve_o25(name, *ne[name], gt)
         train = R.o25_train_mask(plan, chunk, gt, kind)
-        ref = B.fit_o25_table(
+        ref = O25.fit_o25_table(
             iops, Rrs, geom, train=train, weighted=weighted, rrs_max=rrs_max
         )
         np.testing.assert_array_equal(mine.theta_s, ref.theta_s)

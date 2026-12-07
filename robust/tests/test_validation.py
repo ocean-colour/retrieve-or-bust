@@ -44,6 +44,7 @@ from robust.rt import baselines as B
 from robust.rt import conventions as C
 from robust.rt import emulator as E
 from robust.rt import hybrid as H
+from robust.rt import o25 as O25
 from robust.rt import validation as V
 from robust.rt import ztt as Z
 from robust.rt.types import Geometry, IOPs, PhaseParams
@@ -184,7 +185,7 @@ def test_gradient_report_passes_the_gate_for_the_analytic_models(jax_x64, model)
     fn = (
         (lambda i, p, g, w: Z.rrs_ZTT(i, p, g, w))
         if model == "ztt"
-        else (lambda i, p, g, w: B.rrs_o25(i, p, g, w))
+        else (lambda i, p, g, w: O25.rrs_o25(i, p, g, w))
     )
 
     report = V.gradient_report(fn, iops, phase, geometry, f64(wave))
@@ -205,7 +206,7 @@ def test_gradient_report_calls_an_ignored_variable_agreement_not_failure(jax_x64
     f64 = lambda x: jnp.asarray(np.asarray(x), dtype=jnp.float64)  # noqa: E731
 
     report = V.gradient_report(
-        lambda i, p, g, w: B.rrs_o25(i, p, g, w),
+        lambda i, p, g, w: O25.rrs_o25(i, p, g, w),
         IOPs(a=f64(iops.a), bb_w=f64(iops.bb_w), bb_p=f64(iops.bb_p)),
         PhaseParams(B_p=f64(phase.B_p)),
         Geometry.nadir(jnp.full((3,), 45.0, dtype=jnp.float64)),
@@ -481,11 +482,11 @@ def gate_scores(gate_fit, l23_small_batch):
     batch = l23_small_batch
     args = (batch.iops, batch.phase_params, batch.geometry, batch.wave)
     truth = C.Rrs_to_rrs(batch.Rrs)
-    o25 = B.fit_o25(batch.iops, batch.Rrs, batch.geometry, train=splits.scene_train)
+    o25 = O25.fit_o25(batch.iops, batch.Rrs, batch.geometry, train=splits.scene_train)
     models = {
         "gordon": B.rrs_gordon(*args),
         "ztt": Z.rrs_ZTT(*args),
-        "o25": B.rrs_o25(*args, coeffs=o25),
+        "o25": O25.rrs_o25(*args, coeffs=o25),
         "hybrid": H.rrs_forward(*args, "hybrid", emulator=emulator, check_domain=False),
     }
     return V.score_models(models, truth, {"held_out": splits.scene_test})

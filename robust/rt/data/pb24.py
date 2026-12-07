@@ -114,6 +114,7 @@ a batch.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import warnings
@@ -180,6 +181,12 @@ __all__ = [  # noqa: RUF022  - grouped by role
     "data_dir",
     "file_path",
     "read_classes",
+    # The nadir batch (M9 task 1)
+    "NadirBatch",
+    "NADIR_IOP_FIELDS",
+    "load_nadir",
+    "nadir_azimuth_spread",
+    "split_realisations",
     # Field lists
     "EXTRA_FIELDS",
     "DEFAULT_EXTRAS",
@@ -2156,3 +2163,260 @@ def fit_transfer(
         sub.dphi,
         provenance=provenance,
     )
+
+
+# ------------------------------------------------------- the nadir batch (M9) -
+#: The IOP components a nadir batch reads per (realisation, band).
+NADIR_IOP_FIELDS = ("aw", "aph", "ag", "aNAP", "bph", "bNAP", "bbw", "bbph", "bbNAP")
+
+
+@dataclass
+class NadirBatch:
+    """PB24 at nadir (θv = 0) for a set of realisations, in memory.
+
+    Promoted from ``design/py/fit_ztt_pb24_nadir.py`` (M8 task 9) in M9
+    task 1 (``rt_fit_o25_nadir.md`` Q15 (b)), so that the ZTT and O25 nadir
+    work share one loader. Unlike :class:`PB24Batch` it is not flattened into
+    samples: the sun is an axis. ``n`` realisations, ``S`` suns (all ten
+    PB24 nodes, 0-87.75°), ``W`` bands (the cache's 4-D band set).
+
+    At nadir the 13 azimuth nodes are one direction (bit-identical in the
+    cache, :func:`nadir_azimuth_spread`), so ``phi = 0`` is read. ``Rrs`` is
+    at the above-water nadir node and ``rrs`` at the in-water one, which are
+    the same direction (no refraction at θ = 0).
+
+    Attributes
+    ----------
+    ids : numpy.ndarray
+        ``(n,)`` realisation ids, in the order loaded.
+    theta_s : numpy.ndarray
+        ``(S,)`` solar zenith nodes, degrees.
+    wave : numpy.ndarray
+        ``(W,)`` wavelengths, nm.
+    rrs, Rrs : numpy.ndarray
+        ``(n, S, W)`` sub- and above-surface reflectance at nadir, sr^-1.
+    H : numpy.ndarray
+        ``(n, S, W)`` diffuse fraction of the downwelling irradiance,
+        ``1 - Esdir/Es``.
+    KLu : numpy.ndarray
+        ``(n, S, W)`` PB24's upwelling-radiance attenuation (m^-1).
+    mu_d : numpy.ndarray
+        ``(n, S, W)`` PB24's mean cosine of the downwelling light.
+    a, bb_w, bb_p, B_p : numpy.ndarray
+        ``(n, W)`` absorption, water and particle backscattering (the files'
+        own ``bbw``), and the particle backscattering ratio
+        ``bb_p/(bph + bNAP)``.
+    ff_B, ff_weight : numpy.ndarray
+        ``(n, W, 2)`` the two-component Fournier-Forand mixture, as
+        :class:`PB24Batch` builds it.
+
+    Notes
+    -----
+    Everything is float64. A subclass may add per-realisation fields; it
+    extends :meth:`_subset` so that :meth:`take` carries them.
+    """
+
+    ids: np.ndarray
+    theta_s: np.ndarray
+    wave: np.ndarray
+    rrs: np.ndarray
+    Rrs: np.ndarray
+    H: np.ndarray
+    KLu: np.ndarray
+    mu_d: np.ndarray
+    a: np.ndarray
+    bb_w: np.ndarray
+    bb_p: np.ndarray
+    B_p: np.ndarray
+    ff_B: np.ndarray
+    ff_weight: np.ndarray
+
+    #: Fields indexed by realisation on their first axis.
+    PER_REALISATION = (
+        "ids",
+        "rrs",
+        "Rrs",
+        "H",
+        "KLu",
+        "mu_d",
+        "a",
+        "bb_w",
+        "bb_p",
+        "B_p",
+        "ff_B",
+        "ff_weight",
+    )
+
+    @property
+    def window(self) -> np.ndarray:
+        """``(S,)`` mask of the window suns, θs ≤ :data:`ANGLE_WINDOW_MAX`."""
+        return self.theta_s <= ANGLE_WINDOW_MAX
+
+    @property
+    def shape(self) -> tuple[int, int, int]:
+        """``(n, S, W)``."""
+        return (self.ids.size, self.theta_s.size, self.wave.size)
+
+    def _subset(self, rows: np.ndarray) -> dict:
+        """The per-realisation fields at ``rows``, as ``replace`` keywords."""
+        return {name: getattr(self, name)[rows] for name in self.PER_REALISATION}
+
+    def take(self, ids) -> NadirBatch:
+        """The realisations ``ids``, in the order given.
+
+        Raises
+        ------
+        KeyError
+            If any id is not loaded.
+        """
+        ids = np.asarray(ids, dtype=int)
+        rows = np.searchsorted(self.ids, ids)
+        if np.any(rows >= self.ids.size) or not np.array_equal(
+            self.ids[np.minimum(rows, self.ids.size - 1)], ids
+        ):
+            raise KeyError("realisation not loaded")
+        return dataclasses.replace(self, **self._subset(rows))
+
+    def _repeat(self, x) -> Array:
+        """A per-(realisation, band) array repeated over the suns, ``(n·S, ...)``
+        realisation-major, as a JAX array (float64 only under
+        ``JAX_ENABLE_X64``; float32 otherwise, as everywhere in JAX)."""
+        return jnp.asarray(
+            np.repeat(np.asarray(x, dtype=np.float64), self.theta_s.size, axis=0)
+        )
+
+    def iops(self) -> IOPs:
+        """The IOPs over ``(n·S, W)`` rows (realisation-major, sun-minor)."""
+        return IOPs(
+            a=self._repeat(self.a),
+            bb_w=self._repeat(self.bb_w),
+            bb_p=self._repeat(self.bb_p),
+        )
+
+    def phase_params(self) -> PhaseParams:
+        """The phase parameters over the same ``(n·S, W)`` rows."""
+        return PhaseParams(
+            B_p=self._repeat(self.B_p),
+            ff_B=self._repeat(self.ff_B),
+            ff_weight=self._repeat(self.ff_weight),
+        )
+
+    def geometry(self) -> Geometry:
+        """Nadir geometry over the same ``(n·S,)`` rows (``theta_v = dphi = 0``)."""
+        n, S = self.ids.size, self.theta_s.size
+        return Geometry(
+            theta_s=jnp.asarray(np.tile(self.theta_s, n)),
+            theta_v=jnp.zeros(n * S),
+            dphi=jnp.zeros(n * S),
+        )
+
+
+def load_nadir(cache, ids) -> NadirBatch:
+    """Every nadir quantity of the realisations ``ids`` from the cache.
+
+    Parameters
+    ----------
+    cache : robust.rt.data.pb24_cache.PB24Cache
+        An open cache (the full one, or the committed miniature).
+    ids : array_like of int
+        Realisation ids, **ascending** (so that :meth:`NadirBatch.take` can
+        search them).
+
+    Returns
+    -------
+    NadirBatch
+
+    Raises
+    ------
+    ValueError
+        If ``ids`` is not strictly ascending.
+    RuntimeError
+        If the cache's first view node is not nadir.
+
+    Notes
+    -----
+    In memory: the full training side (4,000 realisations) is
+    ``4000 × 10 × 451`` per field, about 144 MB each in float64.
+    """
+    ids = np.asarray(ids, dtype=int)
+    if ids.size > 1 and np.any(np.diff(ids) <= 0):
+        raise ValueError("load_nadir: ids must be strictly ascending")
+    bands = np.asarray(cache.four_d_bands, dtype=int)
+    wave = np.asarray(cache.grids["lambda"], dtype=np.float64)[bands]
+    theta_s = np.asarray(cache.grids["theta_s"], dtype=np.float64)
+    if cache.grids["theta"][0] != 0.0 or cache.grids["phi"][0] != 0.0:
+        raise RuntimeError("the first view node is not nadir")
+    tab = {
+        k: np.asarray(cache.table(k, ids), dtype=np.float64)
+        for k in (*NADIR_IOP_FIELDS, "KLu", "mu_d", "Esdir_Es_ratio")
+    }
+    raw = {k: tab[k][:, bands] for k in NADIR_IOP_FIELDS}
+    a = raw["aw"] + raw["aph"] + raw["ag"] + raw["aNAP"]
+    bb_p, bb_w = raw["bbph"] + raw["bbNAP"], raw["bbw"]
+    B_p = bb_p / (raw["bph"] + raw["bNAP"])
+    ff_B, ff_weight = _ff_mixture(raw)
+    n, S, W = ids.size, theta_s.size, wave.size
+
+    def four(name):
+        x = np.asarray(cache.four_d(name, ids, theta=0, phi=0), dtype=np.float64)
+        return x.reshape(n, S, W)
+
+    return NadirBatch(
+        ids=ids,
+        theta_s=theta_s,
+        wave=wave,
+        rrs=four("rrs"),
+        Rrs=four("Rrs"),
+        H=(1.0 - tab["Esdir_Es_ratio"])[..., bands],
+        KLu=tab["KLu"][..., bands],
+        mu_d=tab["mu_d"][..., bands],
+        a=a,
+        bb_w=bb_w,
+        bb_p=bb_p,
+        B_p=B_p,
+        ff_B=ff_B,
+        ff_weight=ff_weight,
+    )
+
+
+def nadir_azimuth_spread(cache, ids) -> float:
+    """Largest relative spread of nadir ``rrs`` across the 13 azimuth nodes.
+
+    They are one direction, so this is expected to be zero; it is reported
+    to justify reading ``phi = 0`` alone.
+    """
+    x = np.asarray(cache.four_d("rrs", ids, theta=0), dtype=np.float64)
+    ref = x[:, :, :1, :]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return float(np.nanmax(np.abs(x / ref - 1.0)))
+
+
+def split_realisations(kind: str, path=None) -> tuple[np.ndarray, np.ndarray]:
+    """``(train_ids, test_ids)`` of a saved split, both ascending.
+
+    Parameters
+    ----------
+    kind : str
+        A split in the file, e.g. ``"realisation"`` or ``"bp_band"``.
+    path : optional
+        The splits file (default :data:`DEFAULT_SPLITS_FILE`).
+
+    Returns
+    -------
+    tuple of numpy.ndarray
+        The training side is every realisation not in the test side.
+
+    Raises
+    ------
+    ValueError
+        If the test side is empty.
+    """
+    content = read_splits(path)
+    every = np.asarray(content["realisations"], dtype=int)
+    test = np.asarray(sorted(content[kind]["test"]), dtype=int)
+    train = np.setdiff1d(every, test)
+    if test.size == 0 or np.intersect1d(train, test).size:
+        raise ValueError(
+            f"split_realisations: {kind!r} has an empty or leaky test side"
+        )
+    return train, test

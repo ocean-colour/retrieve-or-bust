@@ -973,3 +973,54 @@ not variances.
 - **Predictions written into task 2 and task 3** before any run.
 - **Open:** the BAND definition; otherwise the Tasks are ready for task 1.
 - No git command that changes state was run.
+
+### 2026-12-07 — Task 1: the O25 module, and the nadir code in the package (Claude Opus 5.5)
+
+- **A refactor. No pinned number moved; nothing re-baselined.** Record
+  §7d.1 written (and §7d opened); module index (§9) updated.
+- **O25 → `robust/rt/o25.py`** (Q12, Q19 (b)): every O25 name, verbatim;
+  `baselines` keeps Gordon only, no re-export. Importers updated in five
+  test files, `conftest.py`, seven `design/py` scripts, `rt/__init__.py`,
+  `docs/api.rst` and `docs/model/{baselines,overview}.md`. 30 O25 tests
+  moved from `test_baselines.py` to a new `test_o25.py` (19 + 30 = the 49
+  that were there).
+- **The nadir code → the package** (Q15 (b)):
+  `robust.rt.data.pb24.{NadirBatch, load_nadir, nadir_azimuth_spread,
+  split_realisations}`; `robust.rt.validation.{error_stats, bin_labels,
+  bin_index, nadir_summary, l23_zenith_scores, NADIR_*_EDGES}`;
+  `robust.rt.conventions.{fit_nadir_transfers, apply_nadir_transfer,
+  nadir_transfers}`. `fit_ztt_pb24_nadir.py` imports them back; its
+  `Nadir` subclasses `NadirBatch` with ZTT's pieces.
+- **Choices to check at review.**
+  - The nadir transfer helpers went to `conventions` (beside the Fresnel
+    fit they wrap), not `validation` as the task text suggests.
+  - `NadirBatch` holds dataset quantities only. ZTT's Equation (12) pieces,
+    ψ, KLu/a and Gordon stay in the M8 script, so the O25 work does not
+    carry them.
+  - `nadir_summary`'s bb/a domain is now optional. The M8 script passes
+    ZTT's 0.5946 limit; O25 need not.
+  - Two strings that `reproduce_o25.py` writes into its committed
+    `o25_reproduction.md` still name `baselines.o25_published_table`. They
+    were left so its `--check` stays byte-identical. Updating them means
+    regenerating that report.
+- **Tests:** a new `test_pb24_nadir.py` (14 functions, 15 cases, all on the
+  cache miniature or synthetic data). It covers the loader against the raw
+  tables and against `load_batch` at θv = 0, `take`, the container order,
+  the splits, the scoring against hand-computed answers, and the nadir
+  transfer (a refit recovers known constants; it equals the shipped
+  `FresnelTransfer` at nadir to 1e-12).
+- **Gate: passed.**
+  - Clean tree (a `git archive` snapshot), before any change:
+    `fit_ztt_pb24_nadir.py --check` identical, `reproduce_o25.py --check`
+    byte-identical, suite 931 passed / 5 skipped.
+  - After the change: both `--check`s are again identical (nadir 95 s,
+    O25 7.6 min). Suite with the data: 946 passed / 5 skipped. Suite
+    without `$OS_COLOR` or `$PAB_DATA_DIR` and with `$O25_DIR` pointing
+    nowhere: 862 passed / 89 skipped / 0 failed.
+  - `ruff check` and `ruff format --check` are clean on `robust` and
+    `design`.
+  - `grep` finds no O25 identifier in `baselines.py`.
+- **Next:** task 2 (the nadir baseline under the nine objectives), after
+  JXP's review. The BAND definition (Q20 (d)) is still open.
+- No git command that changes state was run.
+

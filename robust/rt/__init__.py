@@ -48,7 +48,11 @@ hybrid
 validation
     The accuracy / speed / gradient protocol; rrms from M2.
 baselines
-    Comparison models the hybrid must beat -- standard Gordon (M2), PR05/O25 (M4).
+    Comparison models the hybrid must beat -- standard Gordon (M2).
+o25
+    O25 (Pitarch et al. 2025): the four-coefficient forward model, its L23
+    refit, the per-node fitter and the published-LUT reader (M4; its own
+    module since M9 task 1).
 
 **Status.** The elastic Week-1 prototype is **complete** — every submodule
 above is implemented and `forward()` is the working hybrid (elastic record
@@ -72,6 +76,7 @@ from . import (
     emulator,
     hybrid,
     inelastic,
+    o25,
     phase,
     types,
     validation,
@@ -97,6 +102,7 @@ __all__ = [  # noqa: RUF022
     "hybrid",
     "validation",
     "baselines",
+    "o25",
     # Public API
     "forward",
     # Public types — the arguments of forward(), in signature order

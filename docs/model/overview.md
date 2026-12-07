@@ -144,7 +144,7 @@ guarantee, and what "unvalidated" rules out.
 | $s_C K_{\mathrm{cdom}}$ — CDOM fluorescence, **off by default and unvalidated** | {mod}`robust.rt.cdom_fl` | {func}`~robust.rt.cdom_fl.cdom_kernel`, {class}`~robust.rt.types.CDOMFl` |
 | $\varphi_C$ and the process switches | {mod}`robust.rt.types` | {class}`~robust.rt.types.Inelastic` |
 | $\delta_R$, $\delta_F$ — the learned heads | {mod}`robust.rt.inelastic_corr` | {func}`~robust.rt.inelastic_corr.corrected_raman_factor`, {func}`~robust.rt.inelastic_corr.corrected_fluorescence`, {class}`~robust.rt.inelastic_corr.CorrectionHeads` |
-| What the model must beat | {mod}`robust.rt.baselines` | {func}`~robust.rt.baselines.rrs_gordon`, {func}`~robust.rt.baselines.rrs_o25` |
+| What the model must beat | {mod}`robust.rt.baselines`, {mod}`robust.rt.o25` | {func}`~robust.rt.baselines.rrs_gordon`, {func}`~robust.rt.o25.rrs_o25` |
 | The reference data (L23) | {mod}`robust.rt.data.l23` | {func}`~robust.rt.data.l23.load_batch`, {func}`~robust.rt.data.l23.make_splits` |
 | The scoring protocol | {mod}`robust.rt.validation` | {func}`~robust.rt.validation.rrms`, {func}`~robust.rt.validation.score_models` |
 

@@ -48,6 +48,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 from robust.rt import baselines as B  # noqa: E402
+from robust.rt import o25 as O25  # noqa: E402
 from robust.rt import validation as V  # noqa: E402
 from robust.rt import ztt as Z  # noqa: E402
 from robust.rt.data import pb24 as P  # noqa: E402
@@ -131,11 +132,11 @@ def build_models(batch, train, transfer):
     a claim about two code paths. O25 is refit on ``train`` alone.
     """
     args = (batch.iops, batch.phase_params, batch.geometry, batch.wave)
-    o25 = B.fit_o25_table(batch.iops, batch.Rrs, batch.geometry, train=train)
+    o25 = O25.fit_o25_table(batch.iops, batch.Rrs, batch.geometry, train=train)
     return {
         "standard Gordon": B.rrs_gordon(*args),
         "ZTT backbone": Z.rrs_ZTT(*args, variant="tt2017"),  # M7: M5 record
-        "O25 form, refit on PB24": B.rrs_o25(*args, coeffs=o25, transfer=transfer),
+        "O25 form, refit on PB24": O25.rrs_o25(*args, coeffs=o25, transfer=transfer),
     }, o25
 
 

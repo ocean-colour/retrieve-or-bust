@@ -89,10 +89,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from robust.rt import baselines as B  # noqa: E402
 from robust.rt import conventions as C  # noqa: E402
+from robust.rt import validation as V  # noqa: E402
 from robust.rt import ztt as Z  # noqa: E402
 from robust.rt.data import pb24 as P  # noqa: E402
 from robust.rt.data import pb24_cache as PC  # noqa: E402
-from robust.rt.types import Geometry, IOPs, PhaseParams  # noqa: E402
+from robust.rt.types import IOPs  # noqa: E402
 
 OUT = ROOT / "design" / "ztt_pb24"
 PREFIX = "nadir_"
@@ -123,10 +124,10 @@ N_ROUNDS_DIRECT = 8
 D_FLOOR = Z.D_FLOOR_PB24
 FOOTPRINT_TOL = 1e-4
 
-#: Breakdown bins.
-BBA_EDGES = (0.0, 1e-3, 1e-2, 0.1, 0.5946, 2.0, np.inf)
-ETA_EDGES = (0.0, 0.01, 0.1, 0.5, 0.9, np.inf)
-BP_EDGES = (0.0, 0.003, 0.005, 0.01, 0.02, 0.03, np.inf)
+#: Breakdown bins (in the package since M9 task 1).
+BBA_EDGES = V.NADIR_BBA_EDGES
+ETA_EDGES = V.NADIR_ETA_EDGES
+BP_EDGES = V.NADIR_BP_EDGES
 
 #: The acceptance gate, written before the fit (``rt_fit_pb24.md`` Q42).
 GATE_MEDIAN = 0.04
@@ -146,8 +147,6 @@ PREDICTIONS = (
 
 N_PROBES = 12
 PROBE_SEED = P.SPLIT_SEED
-
-IOP_NAMES = ("aw", "aph", "ag", "aNAP", "bph", "bNAP", "bbw", "bbph", "bbNAP")
 
 NAME_C = "Ψ_KLu = 1 + F(ψ)·(1, X, L) — rung (c), not shipped"
 NAME_DIRECT = "direct KLu/a = N(θs)·Q(X, L), no µ∞ — Q36 (b), not shipped"
@@ -320,135 +319,84 @@ def variant_rrs(pc: dict, model, spec=SPEC_FINAL):
 
 
 # ------------------------------------------------------------- the data -----
+# The loader, the splits and the scoring moved into the package in M9 task 1
+# (``rt_fit_o25_nadir.md`` Q15 (b)): ``robust.rt.data.pb24.NadirBatch`` and
+# ``load_nadir``, ``robust.rt.validation`` (``error_stats``,
+# ``nadir_summary``, ``l23_zenith_scores``) and ``robust.rt.conventions``
+# (the nadir transfer). What stays here is ZTT's: Equation (12)'s pieces.
 @dataclass
-class Nadir:
-    """PB24 at nadir for a set of realisations: ``(n, S, W)`` arrays over the
-    ten suns (``S``) and the bands, per-(realisation, band) ``(n, W)`` arrays
-    broadcast on demand, and the fixed pieces of Equation (12)."""
+class Nadir(P.NadirBatch):
+    """:class:`robust.rt.data.pb24.NadirBatch` with ZTT's nadir pieces:
+    ψ per sun, the measured ``KLu/a``, standard Gordon's ``rrs`` and
+    Equation (12)'s fixed pieces ``pc`` (each ``(n, S, W)``; ψ and cos θv
+    ``(n·S,)``)."""
 
-    ids: np.ndarray
-    theta_s: np.ndarray  # (S,)
     psi: np.ndarray  # (S,)
-    wave: np.ndarray  # (W,)
-    rrs: np.ndarray
-    Rrs: np.ndarray
-    H: np.ndarray
     klu_over_a: np.ndarray
-    mu_d_data: np.ndarray
     gordon: np.ndarray
-    B_p: np.ndarray  # (n, 1, W)
-    pc: dict  # pieces, each (n, S, W) (psi, cos_tv: (n·S,))
+    pc: dict
 
-    @property
-    def window(self) -> np.ndarray:
-        return self.theta_s <= ANGLE_MAX_DEG
-
-    def take(self, ids) -> Nadir:
-        """The subset of realisations ``ids`` (in the order given)."""
-        rows = np.searchsorted(self.ids, np.asarray(ids, dtype=int))
-        if not np.array_equal(self.ids[rows], ids):
-            raise KeyError("realisation not loaded")
+    def _subset(self, rows):
         sub = lambda x: x[rows]  # noqa: E731
-        pc = {
-            k: (v if k in ("wave", "psi", "cos_tv") else sub(v))
-            for k, v in self.pc.items()
+        return {
+            **super()._subset(rows),
+            "klu_over_a": sub(self.klu_over_a),
+            "gordon": sub(self.gordon),
+            "pc": {
+                k: (v if k in ("wave", "psi", "cos_tv") else sub(v))
+                for k, v in self.pc.items()
+            },
         }
-        return Nadir(
-            ids=self.ids[rows],
-            theta_s=self.theta_s,
-            psi=self.psi,
-            wave=self.wave,
-            rrs=sub(self.rrs),
-            Rrs=sub(self.Rrs),
-            H=sub(self.H),
-            klu_over_a=sub(self.klu_over_a),
-            mu_d_data=sub(self.mu_d_data),
-            gordon=sub(self.gordon),
-            B_p=sub(self.B_p),
-            pc=pc,
-        )
 
 
 def load_nadir(cache, ids) -> Nadir:
-    """Every nadir quantity of ``ids`` (ascending) from the cache."""
+    """Every nadir quantity of ``ids`` (ascending) from the cache, with
+    ZTT's pieces."""
+    import dataclasses
+
     import jax.numpy as jnp
 
-    ids = np.asarray(ids, dtype=int)
-    bands = np.asarray(cache.four_d_bands, dtype=int)
-    wave = np.asarray(cache.grids["lambda"], dtype=np.float64)[bands]
-    theta_s = np.asarray(cache.grids["theta_s"], dtype=np.float64)
-    if cache.grids["theta"][0] != 0.0 or cache.grids["phi"][0] != 0.0:
-        raise RuntimeError("the first view node is not nadir")
-    tab = {
-        k: np.asarray(cache.table(k, ids), dtype=np.float64)
-        for k in (*IOP_NAMES, "KLu", "mu_d", "Esdir_Es_ratio")
-    }
-    raw = {k: tab[k][:, bands] for k in IOP_NAMES}
-    a = raw["aw"] + raw["aph"] + raw["ag"] + raw["aNAP"]
-    bbp, bbw = raw["bbph"] + raw["bbNAP"], raw["bbw"]
-    B_p = bbp / (raw["bph"] + raw["bNAP"])
-    ff_B, ff_w = P._ff_mixture(raw)
-    n, S, W = ids.size, theta_s.size, wave.size
-    H = (1.0 - tab["Esdir_Es_ratio"])[..., bands]  # (n, S, W)
-
-    def rep(x):
-        return jnp.asarray(np.repeat(np.asarray(x, dtype=np.float64), S, axis=0))
-
-    iops = IOPs(a=rep(a), bb_w=rep(bbw), bb_p=rep(bbp))
-    phase = PhaseParams(B_p=rep(B_p), ff_B=rep(ff_B), ff_weight=rep(ff_w))
-    geom = Geometry(
-        theta_s=jnp.asarray(np.tile(theta_s, n)),
-        theta_v=jnp.zeros(n * S),
-        dphi=jnp.zeros(n * S),
+    base = P.load_nadir(cache, ids)
+    n, S, W = base.shape
+    pc = pieces(
+        base.iops(),
+        base.phase_params(),
+        base.geometry(),
+        base.wave,
+        base.H.reshape(n * S, W),
     )
-    pc = pieces(iops, phase, geom, wave, H.reshape(n * S, W))
     pc = {
         k: (v if k in ("wave", "psi", "cos_tv") else v.reshape(n, S, W).copy())
         for k, v in pc.items()
     }
     gordon = np.asarray(
         B.rrs_gordon(
-            IOPs(a=jnp.asarray(a), bb_w=jnp.asarray(bbw), bb_p=jnp.asarray(bbp))
+            IOPs(
+                a=jnp.asarray(base.a),
+                bb_w=jnp.asarray(base.bb_w),
+                bb_p=jnp.asarray(base.bb_p),
+            )
         ),
         dtype=np.float64,
     )
-
-    def four(name):
-        x = np.asarray(cache.four_d(name, ids, theta=0, phi=0), dtype=np.float64)
-        return x.reshape(n, S, W)
-
+    fields = {f.name: getattr(base, f.name) for f in dataclasses.fields(base)}
     return Nadir(
-        ids=ids,
-        theta_s=theta_s,
+        **fields,
         psi=pc["psi"][:S].copy(),
-        wave=wave,
-        rrs=four("rrs"),
-        Rrs=four("Rrs"),
-        H=H,
-        klu_over_a=tab["KLu"][..., bands] / a[:, None, :],
-        mu_d_data=tab["mu_d"][..., bands],
+        klu_over_a=base.KLu / base.a[:, None, :],
         gordon=np.broadcast_to(gordon[:, None, :], (n, S, W)),
-        B_p=B_p[:, None, :],
         pc=pc,
     )
 
 
 def azimuth_spread(cache, ids) -> float:
-    """Largest relative spread of nadir ``rrs`` across the 13 azimuth nodes
-    (they are one direction; reported, to justify taking φ = 0)."""
-    x = np.asarray(cache.four_d("rrs", ids, theta=0), dtype=np.float64)
-    ref = x[:, :, :1, :]
-    with np.errstate(divide="ignore", invalid="ignore"):
-        return float(np.nanmax(np.abs(x / ref - 1.0)))
+    """Largest relative spread of nadir ``rrs`` across the 13 azimuth nodes."""
+    return P.nadir_azimuth_spread(cache, ids)
 
 
 def split_ids(kind: str, quick: bool):
     """``(train_ids, test_ids)`` of a saved split, ascending."""
-    content = P.read_splits()
-    every = np.asarray(content["realisations"], dtype=int)
-    test = np.asarray(sorted(content[kind]["test"]), dtype=int)
-    train = np.setdiff1d(every, test)
-    assert np.intersect1d(train, test).size == 0 and test.size > 0
+    train, test = P.split_realisations(kind)
     if quick:
         train, test = train[: QUICK[0]], test[: QUICK[1]]
     return train, test
@@ -524,7 +472,7 @@ def closure_stats(T: Nadir, K: np.ndarray, mud: str = "pb24") -> dict:
     ``h`` needs.
     """
     win, pc = T.window, T.pc
-    mu_d = T.mu_d_data if mud == "data" else pc[f"mu_d_{mud}"]
+    mu_d = T.mu_d if mud == "data" else pc[f"mu_d_{mud}"]
     with np.errstate(divide="ignore", invalid="ignore"):
         Ds = (pc["num"] / (mu_d * T.rrs))[:, win]
     known = (pc["a_over_bb"] * (1.0 + K) + pc["inv_bt"])[:, win]
@@ -746,7 +694,7 @@ def rrs_from(T: Nadir, K, fl, *, floor: bool, mud: str = "pb24"):
     pc = T.pc
     D = pc["a_over_bb"] * (1.0 + K) + fl * (1.0 - pc["inv_bt"]) + pc["inv_bt"]
     Df = np.asarray(Z.denominator_floor_pb24(D, *D_FLOOR)) if floor else D
-    mu_d = T.mu_d_data if mud == "data" else pc[f"mu_d_{mud}"]
+    mu_d = T.mu_d if mud == "data" else pc[f"mu_d_{mud}"]
     with np.errstate(divide="ignore", invalid="ignore"):
         return pc["num"] / (mu_d * Df), D
 
@@ -758,64 +706,28 @@ def spec_rrs(T: Nadir, spec, model):
     return rrs_from(T, K_of(T, psi_kind, model, muinf), fl, floor=floor, mud=mud)[0]
 
 
-def stat(pred, truth, mask=None) -> dict:
-    """Median and q90 of ``|pred/truth − 1|`` (non-finite counted as ∞, so
-    non-physical values stay in the median), rRMS over the finite errors, and
-    the non-physical share (``pred ≤ 0`` or non-finite)."""
-    if mask is not None:
-        m = np.broadcast_to(mask, pred.shape)
-        pred, truth = pred[m], truth[m]
-    if pred.size == 0:
-        return {"n": 0, "median_abs": None, "q90_abs": None}
-    with np.errstate(divide="ignore", invalid="ignore"):
-        e = np.abs(pred / truth - 1.0)
-    fin = np.isfinite(e)
-    rrms = float(np.sqrt(np.mean(e[fin] ** 2))) if fin.any() else None
-    e = np.sort(np.where(fin, e, np.inf), axis=None)
-    return {
-        "n": int(e.size),
-        "median_abs": float(e[(e.size - 1) // 2]),
-        "q90_abs": float(e[int(0.9 * (e.size - 1))]),
-        "rrms_finite": rrms,
-        "nonphysical_fraction": float(np.mean((pred <= 0) | ~np.isfinite(pred))),
-    }
-
-
-def edges_names(prefix, edges):
-    return [
-        f"{prefix}[{a:g}, {b:g})" for a, b in zip(edges[:-1], edges[1:], strict=True)
-    ]
+stat = V.error_stats
+edges_names = V.bin_labels
 
 
 def summary(pred, truth, T: Nadir, classes=None) -> dict:
     """A model's scores on ``T``: the window, each sun, and the breakdowns
-    (window suns only) by bb/a, η_bb, B_p and water class."""
-    win = T.window[None, :, None]
-    out = {"window": stat(pred, truth, win), "per_theta_s": {}, "groups": {}}
-    inside = T.pc["bb_over_a"] <= Z.NADIR_BB_OVER_A_MAX
-    out["in_domain"] = stat(pred, truth, win & inside)
-    out["in_domain"]["share_of_window"] = float(np.mean(inside[:, T.window]))
-    out["per_theta_s_in_domain"] = {}
-    for k, ts in enumerate(T.theta_s):
-        out["per_theta_s"][f"{ts:g}"] = stat(pred[:, k], truth[:, k])
-        out["per_theta_s_in_domain"][f"{ts:g}"] = stat(
-            pred[:, k], truth[:, k], inside[:, k]
-        )
-    for prefix, values, edges in (
-        ("bb/a", T.pc["bb_over_a"], BBA_EDGES),
-        ("eta_bb", T.pc["eta_bb"], ETA_EDGES),
-        ("B_p", np.broadcast_to(T.B_p, pred.shape), BP_EDGES),
-    ):
-        idx = np.clip(
-            np.searchsorted(edges, values, side="right") - 1, 0, len(edges) - 2
-        )
-        for i, name in enumerate(edges_names(prefix, edges)):
-            out["groups"][name] = stat(pred, truth, win & (idx == i))
-    if classes is not None:
-        for c in range(1, P.N_CLASS + 1):
-            m = (classes == c)[:, None, None] & win
-            out["groups"][f"class {c}"] = stat(pred, truth, m)
-    return out
+    (window suns only) by bb/a, η_bb, B_p and water class; the in-domain
+    scores use ZTT (PB24_nadir)'s bb/a limit."""
+    return V.nadir_summary(
+        pred,
+        truth,
+        T.theta_s,
+        window=T.window,
+        bins=(
+            ("bb/a", T.pc["bb_over_a"], BBA_EDGES),
+            ("eta_bb", T.pc["eta_bb"], ETA_EDGES),
+            ("B_p", np.broadcast_to(T.B_p[:, None, :], pred.shape), BP_EDGES),
+        ),
+        classes=classes,
+        n_class=P.N_CLASS,
+        domain=T.pc["bb_over_a"] <= Z.NADIR_BB_OVER_A_MAX,
+    )
 
 
 def klu_summary(K, T: Nadir) -> dict:
@@ -839,7 +751,7 @@ def klu_summary(K, T: Nadir) -> dict:
     out = {"window": st(r[:, win]), "per_theta_s": {}, "per_B_p": {}}
     for k, ts in enumerate(T.theta_s):
         out["per_theta_s"][f"{ts:g}"] = st(r[:, k])
-    Bp = np.broadcast_to(T.B_p, r.shape)[:, win]
+    Bp = np.broadcast_to(T.B_p[:, None, :], r.shape)[:, win]
     idx = np.clip(np.searchsorted(BP_EDGES, Bp, side="right") - 1, 0, len(BP_EDGES) - 2)
     for i, name in enumerate(edges_names("B_p", BP_EDGES)):
         out["per_B_p"][name] = st(r[:, win][idx == i])
@@ -851,50 +763,23 @@ def transfer_fits(T: Nadir) -> dict:
     """The two Fresnel-transfer forms refit on nadir training rows (window
     suns): θv-only and with the downwelling factor."""
     win = T.window
-    rrs, Rrs = T.rrs[:, win], T.Rrs[:, win]
-    td = C._downwelling_ratio_np(T.theta_s[win][None, :, None], T.H[:, win])
-    out = {}
-    for name, factor in (("theta_v only", None), ("downwelling", td)):
-        XtX, Xty, n, bad = C.fresnel_normal_equations(rrs, Rrs, 0.0, factor=factor)
-        A0, Bc = C.solve_fresnel(XtX, Xty)
-        out[name] = {"A0": A0, "B": Bc, "n_rows": n, "n_dropped": bad}
-    return out
+    return C.fit_nadir_transfers(
+        T.rrs[:, win], T.Rrs[:, win], T.theta_s[win], T.H[:, win]
+    )
 
 
 def apply_transfer(T: Nadir, rrs, A0, Bc, downwelling: bool):
     """``Rrs = A rrs / (1 − B rrs)`` at nadir, ``(n, S, W)``."""
-    A = A0
-    if downwelling:
-        A = A0 * C._downwelling_ratio_np(T.theta_s[None, :, None], T.H)
-    return A * rrs / (1.0 - Bc * rrs)
+    return C.apply_nadir_transfer(rrs, T.theta_s, T.H, A0, Bc, downwelling)
 
 
-def transfers(nadir_fits: dict) -> dict:
-    """Name -> ``(A0, B, downwelling)``: the shipped pair and the nadir refits."""
-    return {
-        "shipped, θv only (FRESNEL_A0/B)": (C.FRESNEL_A0, C.FRESNEL_B, False),
-        "shipped, downwelling (FRESNEL_TD_A0/B)": (
-            C.FRESNEL_TD_A0,
-            C.FRESNEL_TD_B,
-            True,
-        ),
-        "nadir refit, θv only": (
-            nadir_fits["theta_v only"]["A0"],
-            nadir_fits["theta_v only"]["B"],
-            False,
-        ),
-        "nadir refit, downwelling": (
-            nadir_fits["downwelling"]["A0"],
-            nadir_fits["downwelling"]["B"],
-            True,
-        ),
-    }
+transfers = C.nadir_transfers
 
 
 #: The transfer used for the variant's ``Rrs`` score: the shipped downwelling
 #: form (task 4's better transfer), decided before the numbers; the nadir
 #: refits are reported beside it.
-RRS_TRANSFER = "shipped, downwelling (FRESNEL_TD_A0/B)"
+RRS_TRANSFER = C.NADIR_TRANSFER_SHIPPED_TD
 
 
 # ------------------------------------------------------------- L23 ---------
@@ -906,7 +791,6 @@ def l23_check(model, extras=None) -> dict | None:
     model)``; each is scored with TT's H, floored, beside the variant."""
     import jax.numpy as jnp
 
-    from robust.rt import validation as V
     from robust.rt.data import l23 as L
 
     try:
@@ -942,19 +826,11 @@ def l23_check(model, extras=None) -> dict | None:
         preds[f"{name}, TT's H"] = pc["num"] / (pc["mu_d_pb24"] * Df)
     held = np.asarray(splits.scene_test)
     zen = np.asarray(batch.zenith)
-    out = {}
-    for name, pred in preds.items():
-        row = {"held-out": float(V.rrms(truth[held], pred[held]))}
-        for z in L.ZENITHS:
-            m = held & (zen == z)
-            row[f"{z}"] = float(V.rrms(truth[m], pred[m]))
-        row["nonphysical_fraction"] = float(np.mean(~(pred[held] > 0)))
-        out[name] = row
-    return out
+    return V.l23_zenith_scores(preds, truth, held, zen, L.ZENITHS)
 
 
 # --------------------------------------------------------------- probes -----
-def probes(T: Nadir, raw_iops: dict, model) -> list[dict]:
+def probes(T: Nadir, model) -> list[dict]:
     """Seeded (realisation, sun, band) points with every input and the
     variant's pieces, for the tests to re-evaluate without the data."""
     rng = np.random.default_rng(PROBE_SEED)
@@ -977,12 +853,12 @@ def probes(T: Nadir, raw_iops: dict, model) -> list[dict]:
                 "realisation": int(T.ids[r]),
                 "theta_s": float(T.theta_s[k]),
                 "wave_nm": float(T.wave[w]),
-                "a": float(raw_iops["a"][r, w]),
-                "bb_w": float(raw_iops["bb_w"][r, w]),
-                "bb_p": float(raw_iops["bb_p"][r, w]),
-                "B_p": float(T.B_p[r, 0, w]),
-                "ff_B": [float(v) for v in raw_iops["ff_B"][r, w]],
-                "ff_weight": [float(v) for v in raw_iops["ff_weight"][r, w]],
+                "a": float(T.a[r, w]),
+                "bb_w": float(T.bb_w[r, w]),
+                "bb_p": float(T.bb_p[r, w]),
+                "B_p": float(T.B_p[r, w]),
+                "ff_B": [float(v) for v in T.ff_B[r, w]],
+                "ff_weight": [float(v) for v in T.ff_weight[r, w]],
                 "H": float(T.H[r, k, w]),
                 "psi": float(T.psi[k]),
                 "psi_KLu": float(Psi[k]),
@@ -998,23 +874,6 @@ def probes(T: Nadir, raw_iops: dict, model) -> list[dict]:
             }
         )
     return out
-
-
-def raw_iops_of(cache, ids) -> dict:
-    """``a, bb_w, bb_p, ff_B, ff_weight`` per (realisation, band) for probes."""
-    bands = np.asarray(cache.four_d_bands, dtype=int)
-    raw = {
-        k: np.asarray(cache.table(k, ids), dtype=np.float64)[:, bands]
-        for k in IOP_NAMES
-    }
-    ff_B, ff_w = P._ff_mixture(raw)
-    return {
-        "a": raw["aw"] + raw["aph"] + raw["ag"] + raw["aNAP"],
-        "bb_w": raw["bbw"],
-        "bb_p": raw["bbph"] + raw["bbNAP"],
-        "ff_B": ff_B,
-        "ff_weight": ff_w,
-    }
 
 
 # ------------------------------------------------------------------ run -----
@@ -1370,7 +1229,7 @@ def run(*, quick: bool, cache_dir=None, progress=True, with_l23=True):
             "nodes weighted by row count; f_L: 1/D* per row (relative in D)",
         },
     }
-    pr = probes(A, raw_iops_of(cache, used), model)
+    pr = probes(A, model)
     say("done")
     return coefficients, metrics, pr, (band_header, per_band)
 

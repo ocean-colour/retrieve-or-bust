@@ -6,15 +6,17 @@ Gordon on the held-out splits", "2.3× the modern benchmark" — and a claim lik
 that is only checkable if the thing being beaten is **in the repo,
 differentiable, and computed on identical data** rather than quoted from a paper.
 
-Two models live here: standard Gordon (1988), and the O25 bivariate form of
-Pitarch et al. (2025) refit on L23. A third, PR05, is deliberately absent and
-recorded as a gap rather than approximated.
+Two models are described here: standard Gordon (1988), in
+{mod}`robust.rt.baselines`, and the O25 bivariate form of Pitarch et al.
+(2025) refit on L23, in {mod}`robust.rt.o25` (it moved there from
+`baselines` in M9 task 1). A third, PR05, is deliberately absent and recorded
+as a gap rather than approximated.
 
 *Sources for this page: the {mod}`robust.rt.baselines` module docstring and the
 docstrings of {func}`~robust.rt.baselines.rrs_gordon`,
-{func}`~robust.rt.baselines.Rrs_o25`,
-{func}`~robust.rt.baselines.o25_coefficients` and
-{func}`~robust.rt.baselines.fit_o25`;
+{func}`~robust.rt.o25.Rrs_o25`,
+{func}`~robust.rt.o25.o25_coefficients` and
+{func}`~robust.rt.o25.fit_o25`;
 [`reports/report_rt_elastic_model.md`](../reports/report_rt_elastic_model.md) §§3,
 4 and 5 (the ladder and its fairness caveats); and
 [`reports/report_rt_inelastic_model.md`](../reports/report_rt_inelastic_model.md)
@@ -67,8 +69,8 @@ this project nothing to evaluate: {attr}`IOPs.bb_w <robust.rt.types.IOPs.bb_w>`
 and {attr}`IOPs.bb_p <robust.rt.types.IOPs.bb_p>` are already separate fields.
 
 **This is the one comparison model defined in $R_{rs}$**, not $r_{rs}$, so the
-pair is the reverse of Gordon's: {func}`~robust.rt.baselines.Rrs_o25` is the
-primitive and {func}`~robust.rt.baselines.rrs_o25` converts for scoring. The
+pair is the reverse of Gordon's: {func}`~robust.rt.o25.Rrs_o25` is the
+primitive and {func}`~robust.rt.o25.rrs_o25` converts for scoring. The
 asymmetry that introduces is stated in the code and belongs on any table: O25's
 coefficients were fitted against $R_{rs}$, so the interface conversion sits
 *between* the fit and the score.
@@ -86,7 +88,7 @@ the published model
 §3 and §5, may-not-claim item 2).
 
 Two consequences, both deliberate. The refit is **fitted on the `scene_train`
-split only** — {func}`~robust.rt.baselines.fit_o25` *requires* a `train` mask,
+split only** — {func}`~robust.rt.o25.fit_o25` *requires* a `train` mask,
 because fitting a comparison model on the test split would flatter the model it
 is being compared against, and that is the one direction of bias nobody thinks to
 check. And it is fitted with **our relatively weighted objective**, which is
@@ -96,7 +98,7 @@ own hybrid look four times better than a fair comparison allows, so the fair
 choice is the default and the paper's is behind `weighted=False`.
 :::
 
-{data}`~robust.rt.baselines.O25_L23_REFIT` embeds the result, so O25 is usable and
+{data}`~robust.rt.o25.O25_L23_REFIT` embeds the result, so O25 is usable and
 testable without `$OS_COLOR` — the same reasoning that embeds `BB_W_L23` in
 {doc}`conventions` — and `test_baselines.py` refits and checks the numbers
 reproduce, so the table cannot drift from the code that made it:
@@ -114,7 +116,7 @@ stopping rule: deterministic by construction rather than by care.
 
 ### What the refit can and cannot index
 
-{func}`~robust.rt.baselines.Rrs_o25` **uses** solar zenith, unlike Gordon, and
+{func}`~robust.rt.o25.Rrs_o25` **uses** solar zenith, unlike Gordon, and
 refuses to guess it:
 
 ```text
@@ -131,7 +133,7 @@ functions, so the shape is baked into the fitted numbers. Wavelength enters only
 through the IOPs, by construction; that is a feature of O25, not a
 simplification made here.
 
-{func}`~robust.rt.baselines.o25_coefficients` interpolates linearly in the angle
+{func}`~robust.rt.o25.o25_coefficients` interpolates linearly in the angle
 and is **flat outside** the tabulated range — `jnp.interp` clamps rather than
 extrapolating a ramp, which is the conservative choice, since a linear
 extrapolation of $G_{p1}$ past 60° grows without bound while a held value at
@@ -152,7 +154,7 @@ a lookup-table model, not a defect in this port, but a finite-difference check o
 L23 geometry lands on a node every single time.
 :::
 
-{data}`~robust.rt.baselines.O25_RRS_CEILING` = 0.06 is the paper's stated validity
+{data}`~robust.rt.o25.O25_RRS_CEILING` = 0.06 is the paper's stated validity
 ceiling for the quadratic. Its doc comment records that the full L23 release
 reaches 0.0248; the committed fixture reaches 0.0164 (measured). Nothing here
 extrapolates in brightness.
@@ -263,9 +265,9 @@ themselves are {doc}`../using/data`.
 | What | Where |
 | --- | --- |
 | Gordon | {func}`~robust.rt.baselines.rrs_gordon`, {func}`~robust.rt.baselines.Rrs_gordon`, {data}`~robust.rt.baselines.G1_GORDON` |
-| O25 | {func}`~robust.rt.baselines.Rrs_o25`, {func}`~robust.rt.baselines.rrs_o25` |
-| Its coefficients | {data}`~robust.rt.baselines.O25_L23_REFIT`, {func}`~robust.rt.baselines.o25_coefficients`, {data}`~robust.rt.baselines.O25_RRS_CEILING` |
-| Refitting it | {func}`~robust.rt.baselines.fit_o25` |
+| O25 | {func}`~robust.rt.o25.Rrs_o25`, {func}`~robust.rt.o25.rrs_o25` |
+| Its coefficients | {data}`~robust.rt.o25.O25_L23_REFIT`, {func}`~robust.rt.o25.o25_coefficients`, {data}`~robust.rt.o25.O25_RRS_CEILING` |
+| Refitting it | {func}`~robust.rt.o25.fit_o25` |
 | Scoring them together | {func}`robust.rt.validation.score_models`, {func}`robust.rt.validation.rrms` |
 
 Full signatures are on the {doc}`../api` page under *baselines*. The model these

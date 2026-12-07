@@ -35,8 +35,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from robust.rt import baselines as B  # noqa: E402
 from robust.rt import emulator as E  # noqa: E402
+from robust.rt import o25 as O25  # noqa: E402
 from robust.rt import validation as V  # noqa: E402
 from robust.rt import ztt as Z  # noqa: E402
 from robust.rt.data import pb24 as P  # noqa: E402
@@ -191,10 +191,10 @@ def main() -> int:
                 # surface transfer's own residual (a median ~1.8%, record §7.10)
                 # that the emulator never pays, because the emulator trains on
                 # PB24's tabulated `rrs`. Both are reported.
-                o25_rrs = B.fit_o25_table(
+                o25_rrs = O25.fit_o25_table(
                     batch.iops, truth, batch.geometry, train=train
                 )
-                o25_Rrs = B.fit_o25_table(
+                o25_Rrs = O25.fit_o25_table(
                     batch.iops, batch.Rrs, batch.geometry, train=train
                 )
                 # **And the transfer it is converted through, on the same mask**
@@ -208,8 +208,8 @@ def main() -> int:
                     transfers[key] = P.fit_transfer(batch, train)
                 transfer = transfers[key]
                 args_m = (batch.iops, batch.phase_params, batch.geometry, batch.wave)
-                pred_o25_rrs = B.Rrs_o25(*args_m, coeffs=o25_rrs)
-                pred_o25_Rrs = B.rrs_o25(*args_m, coeffs=o25_Rrs, transfer=transfer)
+                pred_o25_rrs = O25.Rrs_o25(*args_m, coeffs=o25_rrs)
+                pred_o25_Rrs = O25.rrs_o25(*args_m, coeffs=o25_Rrs, transfer=transfer)
 
                 row[kind] = {
                     "hybrid": score(pred, truth, test),

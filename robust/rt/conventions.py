@@ -84,6 +84,12 @@ __all__ = [  # noqa: RUF022  - grouped by role, not alphabetical
     "fresnel_normal_equations",
     "solve_fresnel",
     "fit_fresnel_transfer",
+    # The transfer at nadir (M9 task 1)
+    "NADIR_TRANSFER_SHIPPED",
+    "NADIR_TRANSFER_SHIPPED_TD",
+    "fit_nadir_transfers",
+    "apply_nadir_transfer",
+    "nadir_transfers",
     # Geometry-aware surface transfer (M5)
     "SurfaceTransfer",
     "SURFACE_TABLE",
@@ -1214,6 +1220,96 @@ def fit_fresnel_transfer(
     return FresnelTransfer(A0=A0, B=B, n=n, provenance=provenance)
 
 
+# ------------------------------------------- the transfer at nadir (M9 task 1)
+#: Names of the four nadir transfers of :func:`nadir_transfers`.
+NADIR_TRANSFER_SHIPPED = "shipped, θv only (FRESNEL_A0/B)"
+#: The shipped downwelling form: the one M8's nadir ``Rrs`` scores use.
+NADIR_TRANSFER_SHIPPED_TD = "shipped, downwelling (FRESNEL_TD_A0/B)"
+
+
+def fit_nadir_transfers(rrs, Rrs, theta_s, H) -> dict:
+    """The two :class:`FresnelTransfer` forms refit on nadir rows.
+
+    Promoted from ``design/py/fit_ztt_pb24_nadir.py`` (its
+    ``transfer_fits``) in M9 task 1. At θv = 0 the view factor is 1, so the
+    θv-only form is ``Rrs = A0 rrs/(1 − B rrs)`` and the downwelling form
+    multiplies ``A0`` by ``t_d/T(0)``.
+
+    Parameters
+    ----------
+    rrs, Rrs : numpy.ndarray
+        ``(n, S, W)`` nadir reflectances (the rows to fit; pass the window
+        suns of the training side).
+    theta_s : numpy.ndarray
+        ``(S,)`` the suns, degrees.
+    H : numpy.ndarray
+        ``(n, S, W)`` the diffuse fraction.
+
+    Returns
+    -------
+    dict
+        ``{"theta_v only" | "downwelling": {"A0", "B", "n_rows",
+        "n_dropped"}}``.
+    """
+    td = _downwelling_ratio_np(np.asarray(theta_s)[None, :, None], H)
+    out = {}
+    for name, factor in (("theta_v only", None), ("downwelling", td)):
+        XtX, Xty, n, bad = fresnel_normal_equations(rrs, Rrs, 0.0, factor=factor)
+        A0, Bc = solve_fresnel(XtX, Xty)
+        out[name] = {"A0": A0, "B": Bc, "n_rows": n, "n_dropped": bad}
+    return out
+
+
+def apply_nadir_transfer(rrs, theta_s, H, A0, B, downwelling: bool):
+    """``Rrs = A rrs / (1 − B rrs)`` at nadir, NumPy float64.
+
+    Parameters
+    ----------
+    rrs : numpy.ndarray
+        ``(n, S, W)``.
+    theta_s : numpy.ndarray
+        ``(S,)`` degrees.
+    H : numpy.ndarray
+        ``(n, S, W)`` the diffuse fraction (used only when ``downwelling``).
+    A0, B : float
+    downwelling : bool
+        Multiply ``A0`` by ``t_d/T(0)``.
+
+    Returns
+    -------
+    numpy.ndarray
+        ``(n, S, W)`` ``Rrs``.
+    """
+    A = A0
+    if downwelling:
+        A = A0 * _downwelling_ratio_np(np.asarray(theta_s)[None, :, None], H)
+    return A * rrs / (1.0 - B * rrs)
+
+
+def nadir_transfers(fits: dict) -> dict:
+    """Name → ``(A0, B, downwelling)``: the shipped pair and the nadir refits.
+
+    Parameters
+    ----------
+    fits : dict
+        :func:`fit_nadir_transfers`' result.
+    """
+    return {
+        NADIR_TRANSFER_SHIPPED: (FRESNEL_A0, FRESNEL_B, False),
+        NADIR_TRANSFER_SHIPPED_TD: (FRESNEL_TD_A0, FRESNEL_TD_B, True),
+        "nadir refit, θv only": (
+            fits["theta_v only"]["A0"],
+            fits["theta_v only"]["B"],
+            False,
+        ),
+        "nadir refit, downwelling": (
+            fits["downwelling"]["A0"],
+            fits["downwelling"]["B"],
+            True,
+        ),
+    }
+
+
 # ----------------------------------------------- geometry-aware surface transfer
 #: Where the fitted transfer table ships, relative to this package.
 SURFACE_TABLE = "files/surface_pb24.npz"
@@ -1335,7 +1431,7 @@ def _axis_weights(x, nodes):
 def interp_geometry(table, nodes, geometry):
     """Trilinear interpolation of a geometry-indexed table.
 
-    Shared by :class:`SurfaceTransfer` and :class:`robust.rt.baselines.O25Table`,
+    Shared by :class:`SurfaceTransfer` and :class:`robust.rt.o25.O25Table`,
     which index the same three angles on the same reference grid -- one
     implementation, tested once.
 
@@ -1394,7 +1490,7 @@ def fit_surface_transfer(
 
     ``Rrs = A rrs + B (Rrs rrs)`` is **linear in both coefficients**, so this is
     one ``lstsq`` per geometry -- no seed, no learning rate, no stopping rule, and
-    the same fairness argument that applies to :func:`robust.rt.baselines.fit_o25`
+    the same fairness argument that applies to :func:`robust.rt.o25.fit_o25`
     applies here.
 
     Parameters

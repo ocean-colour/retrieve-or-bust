@@ -47,6 +47,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from robust.rt import baselines as B  # noqa: E402
 from robust.rt import conventions as C  # noqa: E402
+from robust.rt import o25 as O25  # noqa: E402
 from robust.rt import validation as V  # noqa: E402
 from robust.rt import ztt as Z  # noqa: E402
 from robust.rt.data import l23 as L  # noqa: E402
@@ -110,7 +111,7 @@ def run():
     product = L.load_profile_product(L.default_profile_product_path())
 
     models = {"standard Gordon": np.asarray(B.rrs_gordon(*args))}
-    models["O25 form, refit on L23"] = np.asarray(B.rrs_o25(*args))
+    models["O25 form, refit on L23"] = np.asarray(O25.rrs_o25(*args))
     for label, kw in LADDER:
         models[label] = np.asarray(Z.rrs_ZTT(*args, **kw))
     models[ORACLE] = np.asarray(Z.rrs_ZTT(*args, mu_inf=oracle_mu_inf(batch, product)))

@@ -1016,7 +1016,7 @@ def test_the_downwelling_factor(jax_x64):
 
 def test_rrs_o25_accepts_the_fresnel_transfer():
     """O25 is defined in ``Rrs``; its ``rrs`` goes through any transfer."""
-    from robust.rt import baselines as Bl
+    from robust.rt import o25 as O25
     from robust.rt.types import IOPs
 
     n = 3
@@ -1027,8 +1027,8 @@ def test_rrs_o25_accepts_the_fresnel_transfer():
     )
     g = _geometry([0.0, 30.0, 60.0], [0.0, 37.3, 60.0], [0.0, 90.0, 180.0])
     f = C.default_fresnel_transfer()
-    got = Bl.rrs_o25(iops, None, g, coeffs=Bl.O25_L23_REFIT, transfer=f)
-    Rrs = Bl.Rrs_o25(iops, None, g, coeffs=Bl.O25_L23_REFIT)
+    got = O25.rrs_o25(iops, None, g, coeffs=O25.O25_L23_REFIT, transfer=f)
+    Rrs = O25.Rrs_o25(iops, None, g, coeffs=O25.O25_L23_REFIT)
     np.testing.assert_array_equal(
         np.asarray(got), np.asarray(C.Rrs_to_rrs(Rrs, geometry=g, transfer=f))
     )

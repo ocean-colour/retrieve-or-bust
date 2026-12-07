@@ -888,7 +888,7 @@ def o25_normal_equations(plan: Plan, chunk: Chunk, gt: GeomTable) -> dict:
 
     The relatively weighted fit solves ``min Σ (x·β/Rrs − 1)²`` and the
     unweighted one ``min Σ (x·β − Rrs)²`` with ``x = (w_bw, w_bw², w_bp,
-    w_bp²)`` per point (sample × band), exactly :func:`baselines.fit_o25_table`'s
+    w_bp²)`` per point (sample × band), exactly :func:`o25.fit_o25_table`'s
     objectives; the node is the sample's geometry.
     """
     a = np.asarray(chunk.iops.a, dtype=np.float64)
@@ -924,7 +924,7 @@ def solve_o25(name: str, XtX, Xty, count, gt: GeomTable):
     Raises if a trained node has fewer than :data:`O25_MIN_POINTS` points or
     the trained nodes do not form a full grid.
     """
-    from robust.rt import baselines as B
+    from robust.rt import o25 as O25
 
     trained = count > 0
     thin = trained & (count < O25_MIN_POINTS)
@@ -947,7 +947,7 @@ def solve_o25(name: str, XtX, Xty, count, gt: GeomTable):
         )
         G[idx] = np.linalg.solve(XtX[gi], Xty[gi])
     kind = dict((n, k) for n, k, _, _ in O25_FITS)[name]
-    return B.O25Table(
+    return O25.O25Table(
         theta_s=nodes[0],
         theta_v=nodes[1],
         dphi=nodes[2],
@@ -980,13 +980,13 @@ class ModelContext:
 
 def make_context(registry, o25_tables) -> ModelContext:
     """Load the emulator, the published O25 LUT (if registered) and transfers."""
-    from robust.rt import baselines as B
     from robust.rt import conventions as C
     from robust.rt import emulator as E
+    from robust.rt import o25 as O25
 
     published = None
     if any(s.key == "o25_pub" for s in registry):
-        published = B.o25_published_table()
+        published = O25.o25_published_table()
     return ModelContext(
         registry=registry,
         o25_tables=o25_tables,
@@ -1066,6 +1066,7 @@ def predictions(chunk: Chunk, plan: Plan, ctx: ModelContext, pass_: str):
     """
     from robust.rt import baselines as B
     from robust.rt import conventions as C
+    from robust.rt import o25 as O25
 
     in_water = pass_ == "in_water"
     o25_cache: dict = {}
@@ -1073,7 +1074,9 @@ def predictions(chunk: Chunk, plan: Plan, ctx: ModelContext, pass_: str):
     def o25_Rrs(table_key):
         if table_key not in o25_cache:
             table = ctx.published if table_key == "pub" else ctx.o25_tables[table_key]
-            o25_cache[table_key] = B.Rrs_o25(chunk.iops, None, chunk.geom, coeffs=table)
+            o25_cache[table_key] = O25.Rrs_o25(
+                chunk.iops, None, chunk.geom, coeffs=table
+            )
         return o25_cache[table_key]
 
     for spec in ctx.registry:
@@ -3609,13 +3612,13 @@ def o25_rows(plan, tables: dict) -> list[dict]:
 # ================================================================== run ======
 def published_available() -> bool:
     """Whether the O25 checkout with the published LUTs is on disk."""
-    from robust.rt import baselines as B
+    from robust.rt import o25 as O25
 
     try:
-        data = B.o25_checkout_dir() / "Data"
+        data = O25.o25_checkout_dir() / "Data"
     except Exception:  # noqa: BLE001 - absent checkout: the model is dropped
         return False
-    return all((data / f).is_file() for f in B.O25_PUBLISHED_FILES)
+    return all((data / f).is_file() for f in O25.O25_PUBLISHED_FILES)
 
 
 def eigen_path_for(plan: Plan, out: Path, quick: bool) -> Path:

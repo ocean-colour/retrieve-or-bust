@@ -29,7 +29,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from robust.rt import baselines as B
+from robust.rt import o25 as O25
 from robust.rt.types import Geometry, IOPs
 from robust.tests.conftest import (
     needs_o25_checkout,
@@ -46,15 +46,15 @@ NODE_RTOL = 1e-12
 
 def _published_raw():
     """The four published files as read by ``np.loadtxt``, (Gw0, Gw1, Gp0, Gp1)."""
-    data = B.o25_checkout_dir() / "Data"
-    return [np.loadtxt(data / name) for name in B.O25_PUBLISHED_FILES]
+    data = O25.o25_checkout_dir() / "Data"
+    return [np.loadtxt(data / name) for name in O25.O25_PUBLISHED_FILES]
 
 
 def _write_coded_files(directory: Path, shape=(130, 10)):
     """Synthetic LUT files whose values encode ``(file, block, row, col)``."""
     data = directory / "Data"
     data.mkdir(parents=True)
-    for c, name in enumerate(B.O25_PUBLISHED_FILES):
+    for c, name in enumerate(O25.O25_PUBLISHED_FILES):
         rows = np.arange(shape[0])[:, None]
         cols = np.arange(shape[1])[None, :]
         block, row = rows // 10, rows % 10
@@ -70,8 +70,8 @@ def test_the_reader_layout_on_coded_files(tmp_path):
     """Block = O25 azimuth (mirrored onto PB24's dphi), row = theta_s, col = theta_v."""
     _write_coded_files(tmp_path)
 
-    table = B.o25_published_table(tmp_path)
-    as_coded = B.o25_published_table(tmp_path, azimuth="o25")
+    table = O25.o25_published_table(tmp_path)
+    as_coded = O25.o25_published_table(tmp_path, azimuth="o25")
 
     assert table.G.shape == (10, 10, 13, 4)
     for c in range(4):
@@ -81,9 +81,9 @@ def test_the_reader_layout_on_coded_files(tmp_path):
                     code = c * 1e6 + block * 1e4 + row * 1e2 + col
                     assert table.G[row, col, 12 - block, c] == code
                     assert as_coded.G[row, col, block, c] == code
-    np.testing.assert_array_equal(table.theta_s, B.O25_PUBLISHED_THETA_S)
-    np.testing.assert_array_equal(table.theta_v, B.O25_PUBLISHED_THETA_V)
-    np.testing.assert_array_equal(table.dphi, B.O25_PUBLISHED_DPHI)
+    np.testing.assert_array_equal(table.theta_s, O25.O25_PUBLISHED_THETA_S)
+    np.testing.assert_array_equal(table.theta_v, O25.O25_PUBLISHED_THETA_V)
+    np.testing.assert_array_equal(table.dphi, O25.O25_PUBLISHED_DPHI)
     assert "commit unknown" in table.provenance  # tmp_path is not a git checkout
     assert "calibrated on all 5000" in table.provenance
 
@@ -91,45 +91,45 @@ def test_the_reader_layout_on_coded_files(tmp_path):
 def test_the_reader_refuses_a_wrong_shape(tmp_path):
     _write_coded_files(tmp_path, shape=(120, 10))
     with pytest.raises(ValueError, match="13 azimuth blocks"):
-        B.o25_published_table(tmp_path)
+        O25.o25_published_table(tmp_path)
 
 
 def test_the_reader_refuses_an_unknown_azimuth_convention(tmp_path):
     _write_coded_files(tmp_path)
     with pytest.raises(ValueError, match="azimuth"):
-        B.o25_published_table(tmp_path, azimuth="sun")
+        O25.o25_published_table(tmp_path, azimuth="sun")
 
 
 def test_a_missing_checkout_raises_and_names_the_path(tmp_path):
     with pytest.raises(FileNotFoundError, match="O25_DIR") as info:
-        B.o25_published_table(tmp_path / "nowhere")
+        O25.o25_published_table(tmp_path / "nowhere")
     assert str(tmp_path / "nowhere" / "Data") in str(info.value)
     assert "G0w.txt" in str(info.value)
 
 
 def test_the_checkout_dir_resolution(monkeypatch, tmp_path):
     """Explicit path > ``$O25_DIR`` > ``../O25`` beside the repository."""
-    monkeypatch.setenv(B.O25_DIR_ENV, str(tmp_path))
-    assert B.o25_checkout_dir() == tmp_path
-    assert B.o25_checkout_dir("/elsewhere") == Path("/elsewhere")
-    monkeypatch.delenv(B.O25_DIR_ENV)
-    assert B.o25_checkout_dir() == ROOT.parent / "O25"
+    monkeypatch.setenv(O25.O25_DIR_ENV, str(tmp_path))
+    assert O25.o25_checkout_dir() == tmp_path
+    assert O25.o25_checkout_dir("/elsewhere") == Path("/elsewhere")
+    monkeypatch.delenv(O25.O25_DIR_ENV)
+    assert O25.o25_checkout_dir() == ROOT.parent / "O25"
 
 
 def test_the_published_nodes_are_pb24s():
     """Hard-coded node vectors, so the reader needs no PB24 data."""
-    assert B.O25_PUBLISHED_THETA_S[-1] == 87.75
-    assert B.O25_PUBLISHED_THETA_V[-1] == 87.5
-    assert np.array_equal(B.O25_PUBLISHED_DPHI, np.arange(0.0, 181.0, 15.0))
-    assert len(B.O25_PUBLISHED_THETA_S) == len(B.O25_PUBLISHED_THETA_V) == 10
+    assert O25.O25_PUBLISHED_THETA_S[-1] == 87.75
+    assert O25.O25_PUBLISHED_THETA_V[-1] == 87.5
+    assert np.array_equal(O25.O25_PUBLISHED_DPHI, np.arange(0.0, 181.0, 15.0))
+    assert len(O25.O25_PUBLISHED_THETA_S) == len(O25.O25_PUBLISHED_THETA_V) == 10
 
 
 @needs_o25_checkout
 def test_the_published_table_layout_against_loadtxt():
     """Spot values at named (file, block, row, col) against a direct read."""
     raw = _published_raw()
-    table = B.o25_published_table()
-    as_coded = B.o25_published_table(azimuth="o25")
+    table = O25.o25_published_table()
+    as_coded = O25.o25_published_table(azimuth="o25")
 
     assert table.G.shape == (10, 10, 13, 4)
     assert np.all(np.isfinite(table.G))
@@ -139,7 +139,7 @@ def test_the_published_table_layout_against_loadtxt():
     # The mirror is a pure re-indexing of the same 5200 numbers.
     np.testing.assert_array_equal(table.G, as_coded.G[:, :, ::-1])
     assert "calibrated on all 5000" in table.provenance
-    assert str(B.o25_checkout_dir()) in table.provenance
+    assert str(O25.o25_checkout_dir()) in table.provenance
 
 
 @needs_o25_checkout
@@ -151,7 +151,7 @@ def test_the_nadir_view_column_is_azimuth_free():
     files honour that in column 0 and nowhere else (the ``theta_s = 0`` rows
     are not azimuth-free on PB24's wind-roughened surface).
     """
-    G = B.o25_published_table().G
+    G = O25.o25_published_table().G
     assert np.ptp(G[:, 0, :, :], axis=1).max() == 0.0
     assert np.ptp(G[0, :, :, :], axis=1).max() > 0.0
 
@@ -165,7 +165,7 @@ def test_rrs_o25_at_a_published_node_is_the_luts_own_polynomial(jax_x64):
     ``k``). Tolerance ``1e-12`` relative: float64 rounding of a four-term sum.
     """
     raw = _published_raw()
-    table = B.o25_published_table()
+    table = O25.o25_published_table()
     rng = np.random.default_rng(5)
     nodes = [(0, 0, 0), (3, 5, 7), (7, 7, 12), (9, 9, 0), (8, 2, 4), (9, 0, 12)]
     n, n_wave = 7, 4
@@ -174,11 +174,11 @@ def test_rrs_o25_at_a_published_node_is_the_luts_own_polynomial(jax_x64):
         bb_w = rng.uniform(2e-4, 3e-3, (n, n_wave))
         bb_p = rng.uniform(1e-4, 0.1, (n, n_wave))
         geometry = Geometry(
-            theta_s=jnp.full(n, B.O25_PUBLISHED_THETA_S[i]),
-            theta_v=jnp.full(n, B.O25_PUBLISHED_THETA_V[j]),
-            dphi=jnp.full(n, B.O25_PUBLISHED_DPHI[k]),
+            theta_s=jnp.full(n, O25.O25_PUBLISHED_THETA_S[i]),
+            theta_v=jnp.full(n, O25.O25_PUBLISHED_THETA_V[j]),
+            dphi=jnp.full(n, O25.O25_PUBLISHED_DPHI[k]),
         )
-        got = B.Rrs_o25(
+        got = O25.Rrs_o25(
             IOPs(a=jnp.asarray(a), bb_w=jnp.asarray(bb_w), bb_p=jnp.asarray(bb_p)),
             None,
             geometry,
@@ -203,7 +203,7 @@ def test_the_committed_reproduction_matches_the_published_files():
     if not REFIT_LUT.is_file():
         pytest.skip(f"{REFIT_LUT} not built")
     lut = np.load(REFIT_LUT)
-    table = B.o25_published_table()
+    table = O25.o25_published_table()
     np.testing.assert_array_equal(lut["theta_s"], table.theta_s)
     np.testing.assert_array_equal(lut["theta_v"], table.theta_v)
     np.testing.assert_array_equal(lut["dphi"], table.dphi)
@@ -212,7 +212,7 @@ def test_the_committed_reproduction_matches_the_published_files():
     rel = np.abs(lut["G"] / table.G - 1.0)
     assert rel[window].max() < 1e-3
     assert rel.max() < 2e-3
-    unmirrored = np.abs(lut["G"] / B.o25_published_table(azimuth="o25").G - 1.0)
+    unmirrored = np.abs(lut["G"] / O25.o25_published_table(azimuth="o25").G - 1.0)
     assert unmirrored[window].max() > 0.3
     assert int(lut["n_points"].min()) > 58_000  # <= 60,000 per node before the cut
 
@@ -229,9 +229,9 @@ def test_the_published_model_on_pb24_needs_the_mirrored_azimuth():
     from robust.rt.data import pb24
 
     grids = ocpy_pb24.grids("olci")
-    np.testing.assert_array_equal(grids["theta_s"], B.O25_PUBLISHED_THETA_S)
-    np.testing.assert_array_equal(grids["theta"], B.O25_PUBLISHED_THETA_V)
-    np.testing.assert_array_equal(grids["phi"], B.O25_PUBLISHED_DPHI)
+    np.testing.assert_array_equal(grids["theta_s"], O25.O25_PUBLISHED_THETA_S)
+    np.testing.assert_array_equal(grids["theta"], O25.O25_PUBLISHED_THETA_V)
+    np.testing.assert_array_equal(grids["phi"], O25.O25_PUBLISHED_DPHI)
 
     batch = pb24.load_batch(
         realisations=pb24_mixed_realisations(8),
@@ -243,8 +243,8 @@ def test_the_published_model_on_pb24_needs_the_mirrored_azimuth():
     true = np.asarray(batch.Rrs)
     errors = {}
     for azimuth in ("pb24", "o25"):
-        table = B.o25_published_table(azimuth=azimuth)
-        pred = np.asarray(B.Rrs_o25(batch.iops, None, batch.geometry, coeffs=table))
+        table = O25.o25_published_table(azimuth=azimuth)
+        pred = np.asarray(O25.Rrs_o25(batch.iops, None, batch.geometry, coeffs=table))
         errors[azimuth] = float(np.median(np.abs(pred / true - 1.0)))
     assert errors["pb24"] < 0.06
     assert errors["pb24"] < 0.7 * errors["o25"]
@@ -254,7 +254,7 @@ def test_the_published_model_on_pb24_needs_the_mirrored_azimuth():
 
 
 def _fit(batch, **kwargs):
-    return B.fit_o25_table(
+    return O25.fit_o25_table(
         batch.iops,
         batch.Rrs,
         batch.geometry,
@@ -339,21 +339,21 @@ def test_rrs_max_recovers_a_known_table_through_corrupted_bright_points():
     G = np.zeros((2, 2, 2, 4))
     G[...] = (0.06, 0.03, 0.04, 0.15)
     G[:, 1, :, 2] = 0.02
-    truth = B.O25Table(
+    truth = O25.O25Table(
         theta_s=np.array([0.0, 60.0]),
         theta_v=np.array([0.0, 60.0]),
         dphi=np.array([0.0, 180.0]),
         G=G,
     )
-    clean = np.asarray(B.Rrs_o25(iops, None, geometry, coeffs=truth), dtype=float)
+    clean = np.asarray(O25.Rrs_o25(iops, None, geometry, coeffs=truth), dtype=float)
     ceiling = float(np.quantile(clean, 0.8))
     corrupted = np.where(clean > ceiling, clean * 10.0, clean)
     train = np.ones(n, dtype=bool)
 
-    cut = B.fit_o25_table(
+    cut = O25.fit_o25_table(
         iops, corrupted, geometry, train=train, weighted=False, rrs_max=ceiling
     )
-    raw = B.fit_o25_table(iops, corrupted, geometry, train=train, weighted=False)
+    raw = O25.fit_o25_table(iops, corrupted, geometry, train=train, weighted=False)
 
     np.testing.assert_allclose(cut.G, truth.G, rtol=1e-4, atol=1e-6)
     assert np.max(np.abs(raw.G / truth.G - 1.0)) > 0.1

@@ -8,9 +8,9 @@ LUTs over ``(theta_s, theta_v, dphi)``, fitted per geometry node by
 **unweighted** least squares on the PB24 **OLCI** set (12 bands x 5000
 realisations = 60,000 points per node), keeping points with
 ``Rrs <= 0.06 sr^-1``. This script refits that recipe through
-``robust.rt.baselines.fit_o25_table(train=all, weighted=False, rrs_max=0.06)``
+``robust.rt.o25.fit_o25_table(train=all, weighted=False, rrs_max=0.06)``
 and compares it with the published files read by
-``baselines.o25_published_table()`` from the O25 checkout (``$O25_DIR``,
+``o25.o25_published_table()`` from the O25 checkout (``$O25_DIR``,
 default ``../O25``; GPL-3.0, so nothing of it is stored in this repository
 except the comparison below).
 
@@ -72,7 +72,7 @@ import jax  # noqa: E402
 
 jax.config.update("jax_enable_x64", True)
 
-from robust.rt import baselines as B  # noqa: E402
+from robust.rt import o25 as O25  # noqa: E402
 from robust.rt.data import pb24  # noqa: E402
 from robust.rt.types import Geometry, IOPs  # noqa: E402
 
@@ -137,28 +137,28 @@ def geometry_index(batch):
     return tuple(
         np.searchsorted(np.asarray(nodes), np.asarray(values))
         for nodes, values in (
-            (B.O25_PUBLISHED_THETA_S, batch.geometry.theta_s),
-            (B.O25_PUBLISHED_THETA_V, batch.geometry.theta_v),
-            (B.O25_PUBLISHED_DPHI, batch.geometry.dphi),
+            (O25.O25_PUBLISHED_THETA_S, batch.geometry.theta_s),
+            (O25.O25_PUBLISHED_THETA_V, batch.geometry.theta_v),
+            (O25.O25_PUBLISHED_DPHI, batch.geometry.dphi),
         )
     )
 
 
 def window_mask_nodes():
     """``(10, 10, 13)`` True where theta_s <= 70 and theta_v <= 70."""
-    ts = np.asarray(B.O25_PUBLISHED_THETA_S)[:, None, None]
-    tv = np.asarray(B.O25_PUBLISHED_THETA_V)[None, :, None]
+    ts = np.asarray(O25.O25_PUBLISHED_THETA_S)[:, None, None]
+    tv = np.asarray(O25.O25_PUBLISHED_THETA_V)[None, :, None]
     return np.broadcast_to((ts <= WINDOW) & (tv <= WINDOW), (10, 10, 13))
 
 
 # ------------------------------------------------------------------ fits -----
 
 
-def refit(batch, *, train=None, weighted=False, rrs_max=B.O25_RRS_CEILING, iops=None):
+def refit(batch, *, train=None, weighted=False, rrs_max=O25.O25_RRS_CEILING, iops=None):
     """One ``fit_o25_table`` call; ``train`` defaults to every sample."""
     if train is None:
         train = np.ones(batch.n_sample, dtype=bool)
-    return B.fit_o25_table(
+    return O25.fit_o25_table(
         batch.iops if iops is None else iops,
         batch.Rrs,
         batch.geometry,
@@ -168,7 +168,7 @@ def refit(batch, *, train=None, weighted=False, rrs_max=B.O25_RRS_CEILING, iops=
     )
 
 
-def points_per_node(batch, idx, rrs_max=B.O25_RRS_CEILING):
+def points_per_node(batch, idx, rrs_max=O25.O25_RRS_CEILING):
     """``(10, 10, 13)`` count of points with ``Rrs <= rrs_max`` per node."""
     kept = (np.asarray(batch.Rrs) <= rrs_max).sum(axis=-1)
     flat = (idx[0] * 10 + idx[1]) * 13 + idx[2]
@@ -225,11 +225,11 @@ def score_groups(batch):
     tv = np.asarray(batch.geometry.theta_v)
     inside = (ts <= WINDOW) & (tv <= WINDOW)
     groups = [("window", inside), ("shell", ~inside), ("all", np.ones_like(inside))]
-    groups += [(f"theta_v={v:g}", tv == v) for v in B.O25_PUBLISHED_THETA_V]
-    groups += [(f"theta_s={v:g}", ts == v) for v in B.O25_PUBLISHED_THETA_S]
+    groups += [(f"theta_v={v:g}", tv == v) for v in O25.O25_PUBLISHED_THETA_V]
+    groups += [(f"theta_s={v:g}", ts == v) for v in O25.O25_PUBLISHED_THETA_S]
     groups += [
         (f"window, theta_v={v:g}", inside & (tv == v))
-        for v in B.O25_PUBLISHED_THETA_V
+        for v in O25.O25_PUBLISHED_THETA_V
         if v <= WINDOW
     ]
     return groups
@@ -237,7 +237,7 @@ def score_groups(batch):
 
 def predict(batch, table):
     """``Rrs_o25`` with a table, float64, as NumPy."""
-    return np.asarray(B.Rrs_o25(batch.iops, None, batch.geometry, coeffs=table))
+    return np.asarray(O25.Rrs_o25(batch.iops, None, batch.geometry, coeffs=table))
 
 
 # ------------------------------------------------------------- writers -------
@@ -275,9 +275,9 @@ def repro_csv_bytes(G, n_points) -> bytes:
     header += [f"{name}_refit" for name in COEFFS]
     writer.writerow(header)
     inside = window_mask_nodes()
-    for i, ts in enumerate(B.O25_PUBLISHED_THETA_S):
-        for j, tv in enumerate(B.O25_PUBLISHED_THETA_V):
-            for k, ph in enumerate(B.O25_PUBLISHED_DPHI):
+    for i, ts in enumerate(O25.O25_PUBLISHED_THETA_S):
+        for j, tv in enumerate(O25.O25_PUBLISHED_THETA_V):
+            for k, ph in enumerate(O25.O25_PUBLISHED_DPHI):
                 row = [
                     f"{ts:g}",
                     f"{tv:g}",
@@ -337,8 +337,8 @@ def run(realisations, *, quick: bool):
     idx = geometry_index(batch)
     inside = window_mask_nodes()
 
-    published = B.o25_published_table()
-    as_coded = B.o25_published_table(azimuth="o25")
+    published = O25.o25_published_table()
+    as_coded = O25.o25_published_table(azimuth="o25")
     P = np.asarray(published.G)
 
     t1 = time.perf_counter()
@@ -377,7 +377,7 @@ def run(realisations, *, quick: bool):
 
     t2 = time.perf_counter()
     Rrs = np.asarray(batch.Rrs)
-    spectrum_ok = np.all(Rrs <= B.O25_RRS_CEILING, axis=-1)
+    spectrum_ok = np.all(Rrs <= O25.O25_RRS_CEILING, axis=-1)
     variants = {
         "(d) cut per spectrum (any band > 0.06 drops the spectrum)": dict(
             train=spectrum_ok, rrs_max=None
@@ -401,14 +401,14 @@ def run(realisations, *, quick: bool):
 
     # (f) the 87.5 / 87.75 label: score the published table both ways at PB24's
     # theta_s = 87.75 samples. Evaluating at a node clamps either way.
-    relabelled = B.O25Table(
-        theta_s=np.r_[np.asarray(B.O25_PUBLISHED_THETA_S)[:-1], 87.5],
+    relabelled = O25.O25Table(
+        theta_s=np.r_[np.asarray(O25.O25_PUBLISHED_THETA_S)[:-1], 87.5],
         theta_v=published.theta_v,
         dphi=published.dphi,
         G=published.G,
         provenance="published, last theta_s node labelled 87.5 as O25's code",
     )
-    last = np.asarray(batch.geometry.theta_s) == B.O25_PUBLISHED_THETA_S[-1]
+    last = np.asarray(batch.geometry.theta_s) == O25.O25_PUBLISHED_THETA_S[-1]
     sub = IOPs(
         a=batch.iops.a[last], bb_w=batch.iops.bb_w[last], bb_p=batch.iops.bb_p[last]
     )
@@ -417,8 +417,8 @@ def run(realisations, *, quick: bool):
         theta_v=batch.geometry.theta_v[last],
         dphi=batch.geometry.dphi[last],
     )
-    f_a = np.asarray(B.Rrs_o25(sub, None, sub_geo, coeffs=published))
-    f_b = np.asarray(B.Rrs_o25(sub, None, sub_geo, coeffs=relabelled))
+    f_a = np.asarray(O25.Rrs_o25(sub, None, sub_geo, coeffs=published))
+    f_b = np.asarray(O25.Rrs_o25(sub, None, sub_geo, coeffs=relabelled))
     f_max = float(np.max(np.abs(f_a - f_b)))
 
     # predicted Gw0 shift under (g): Gw0 scales as 1 / (bw/2 / bbw)
@@ -441,7 +441,7 @@ def run(realisations, *, quick: bool):
         Rrs,
         groups[:3],
     )
-    low = Rrs <= B.O25_RRS_CEILING
+    low = Rrs <= O25.O25_RRS_CEILING
     for label, pred in (
         ("O25 published (calibrated on all 5000)", pred_pub),
         ("O25 paper-recipe refit (calibrated on all 5000)", pred_fit),

@@ -237,11 +237,24 @@ those are measurably wrong, their feature sets, and the packaged weights.
 baselines -- what the hybrid must beat
 --------------------------------------
 
-Standard Gordon (1988) and O25, in the repo and differentiable so that every
+Standard Gordon (1988), in the repo and differentiable so that every
 accuracy claim is a comparison computed on identical data rather than a number
 quoted from a paper.
 
 .. automodule:: robust.rt.baselines
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+
+o25 -- the O25 forward model
+----------------------------
+
+O25 (Pitarch et al. 2025): the four-coefficient form, its L23 refit, the
+per-node fitter and the published-LUT reader. Moved from ``baselines`` in M9
+task 1.
+
+.. automodule:: robust.rt.o25
    :members:
    :undoc-members:
    :show-inheritance:

@@ -83,8 +83,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import run_pb24_baseline as RB  # noqa: E402  (histograms, ψ bins, the pool)
 
-from robust.rt import baselines as B  # noqa: E402
 from robust.rt import conventions as C  # noqa: E402
+from robust.rt import o25 as O25  # noqa: E402
 from robust.rt import ztt as Z  # noqa: E402
 from robust.rt.data import pb24 as P  # noqa: E402
 from robust.rt.data import pb24_cache as PC  # noqa: E402
@@ -641,9 +641,9 @@ def check_window_layout(pt: Parts) -> None:
         raise RuntimeError("nadir (θv = 0, Δφ = 0) is not the first node")
 
 
-def o25_table() -> B.O25Table:
+def o25_table() -> O25.O25Table:
     d = np.load(O25_LUT, allow_pickle=False)
-    return B.O25Table(
+    return O25.O25Table(
         theta_s=d["theta_s"],
         theta_v=d["theta_v"],
         dphi=d["dphi"],
@@ -653,7 +653,7 @@ def o25_table() -> B.O25Table:
 
 
 def o25_prediction(batch, table) -> np.ndarray:
-    return np.asarray(B.Rrs_o25(batch.iops, None, batch.geometry, coeffs=table))
+    return np.asarray(O25.Rrs_o25(batch.iops, None, batch.geometry, coeffs=table))
 
 
 # ------------------------------------------------------------ the passes -----

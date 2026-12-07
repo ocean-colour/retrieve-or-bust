@@ -101,6 +101,15 @@ __all__ = [  # noqa: RUF022  - grouped by role
     "GRADIENT_TOL",
     "score_models",
     "markdown_table",
+    # Nadir scoring (M9 task 1)
+    "NADIR_BBA_EDGES",
+    "NADIR_ETA_EDGES",
+    "NADIR_BP_EDGES",
+    "error_stats",
+    "bin_labels",
+    "bin_index",
+    "nadir_summary",
+    "l23_zenith_scores",
 ]
 
 #: Per-variable central-difference steps for :func:`gradient_report`.
@@ -1108,3 +1117,179 @@ def markdown_table(rows: list[list], headers: list[str]) -> str:
     ]
     lines += ["| " + " | ".join(cell(v) for v in row) + " |" for row in rows]
     return "\n".join(lines)
+
+
+# ----------------------------------------------- nadir scoring (M9 task 1) ---
+#: Breakdown bins of the nadir scoring (M8 task 9, kept for M9): bb/a,
+#: ``eta_bb = bb_w/bb`` and ``B_p``. The bb/a edge 0.5946 is ZTT (PB24_nadir)'s
+#: domain limit.
+NADIR_BBA_EDGES = (0.0, 1e-3, 1e-2, 0.1, 0.5946, 2.0, np.inf)
+#: The ``eta_bb`` bins.
+NADIR_ETA_EDGES = (0.0, 0.01, 0.1, 0.5, 0.9, np.inf)
+#: The ``B_p`` bins.
+NADIR_BP_EDGES = (0.0, 0.003, 0.005, 0.01, 0.02, 0.03, np.inf)
+
+
+def error_stats(pred, truth, mask=None) -> dict:
+    """Relative-error statistics of a prediction, NumPy float64.
+
+    Promoted from ``design/py/fit_ztt_pb24_nadir.py`` (its ``stat``) in M9
+    task 1, unchanged.
+
+    Parameters
+    ----------
+    pred, truth : numpy.ndarray
+        Same shape.
+    mask : array_like of bool, optional
+        Broadcast against ``pred``; the points scored.
+
+    Returns
+    -------
+    dict
+        ``n``; ``median_abs`` and ``q90_abs`` of ``|pred/truth − 1|``, with a
+        non-finite error counted as ``inf`` so that a non-physical value
+        stays in the median (lower order statistics: element
+        ``(n − 1) // 2`` and ``int(0.9 (n − 1))`` of the sorted errors);
+        ``rrms_finite``, the RMS of the finite errors; and
+        ``nonphysical_fraction``, the share of ``pred ≤ 0`` or non-finite.
+        With no point selected, ``{"n": 0, "median_abs": None,
+        "q90_abs": None}``.
+    """
+    if mask is not None:
+        m = np.broadcast_to(mask, pred.shape)
+        pred, truth = pred[m], truth[m]
+    if pred.size == 0:
+        return {"n": 0, "median_abs": None, "q90_abs": None}
+    with np.errstate(divide="ignore", invalid="ignore"):
+        e = np.abs(pred / truth - 1.0)
+    fin = np.isfinite(e)
+    rrms_ = float(np.sqrt(np.mean(e[fin] ** 2))) if fin.any() else None
+    e = np.sort(np.where(fin, e, np.inf), axis=None)
+    return {
+        "n": int(e.size),
+        "median_abs": float(e[(e.size - 1) // 2]),
+        "q90_abs": float(e[int(0.9 * (e.size - 1))]),
+        "rrms_finite": rrms_,
+        "nonphysical_fraction": float(np.mean((pred <= 0) | ~np.isfinite(pred))),
+    }
+
+
+def bin_labels(prefix: str, edges) -> list[str]:
+    """``"prefix[lo, hi)"`` for each bin of ``edges``."""
+    return [
+        f"{prefix}[{a:g}, {b:g})" for a, b in zip(edges[:-1], edges[1:], strict=True)
+    ]
+
+
+def bin_index(values, edges) -> np.ndarray:
+    """The bin of each value, ``0 … len(edges) − 2``, out-of-range values
+    clipped into the end bins."""
+    return np.clip(np.searchsorted(edges, values, side="right") - 1, 0, len(edges) - 2)
+
+
+def nadir_summary(
+    pred,
+    truth,
+    theta_s,
+    *,
+    window,
+    bins,
+    classes=None,
+    n_class: int | None = None,
+    domain=None,
+) -> dict:
+    """A model's scores on ``(n, S, W)`` nadir arrays.
+
+    Promoted from ``design/py/fit_ztt_pb24_nadir.py`` (its ``summary``) in
+    M9 task 1; the ZTT-specific pieces are now arguments.
+
+    Parameters
+    ----------
+    pred, truth : numpy.ndarray
+        ``(n, S, W)``: realisations, suns, bands.
+    theta_s : numpy.ndarray
+        ``(S,)`` the suns, degrees (the ``per_theta_s`` keys).
+    window : numpy.ndarray
+        ``(S,)`` bool, the suns in the window.
+    bins : sequence of tuple
+        ``(prefix, values, edges)``: ``values`` broadcastable to ``pred``,
+        binned by :func:`bin_index` and labelled by :func:`bin_labels`. Window
+        suns only.
+    classes : numpy.ndarray, optional
+        ``(n,)`` water class per realisation, 1 … ``n_class``.
+    n_class : int, optional
+        Required with ``classes``; every class gets a key, populated or not.
+    domain : numpy.ndarray, optional
+        ``(n, S, W)`` bool, a model's stated domain; adds ``in_domain``
+        (with ``share_of_window``) and ``per_theta_s_in_domain``.
+
+    Returns
+    -------
+    dict
+        ``window`` (:func:`error_stats` over the window suns),
+        ``per_theta_s`` (every sun), ``groups`` (each bin, then each class),
+        and with ``domain`` the two domain entries. The key order is fixed,
+        so a JSON dump of the result is reproducible.
+    """
+    win = np.asarray(window)[None, :, None]
+    out = {"window": error_stats(pred, truth, win), "per_theta_s": {}, "groups": {}}
+    if domain is not None:
+        out["in_domain"] = error_stats(pred, truth, win & domain)
+        out["in_domain"]["share_of_window"] = float(
+            np.mean(domain[:, np.asarray(window)])
+        )
+        out["per_theta_s_in_domain"] = {}
+    for k, ts in enumerate(theta_s):
+        out["per_theta_s"][f"{ts:g}"] = error_stats(pred[:, k], truth[:, k])
+        if domain is not None:
+            out["per_theta_s_in_domain"][f"{ts:g}"] = error_stats(
+                pred[:, k], truth[:, k], domain[:, k]
+            )
+    for prefix, values, edges in bins:
+        idx = bin_index(values, edges)
+        for i, name in enumerate(bin_labels(prefix, edges)):
+            out["groups"][name] = error_stats(pred, truth, win & (idx == i))
+    if classes is not None:
+        if n_class is None:
+            raise ValueError("nadir_summary: classes needs n_class")
+        for c in range(1, n_class + 1):
+            m = (classes == c)[:, None, None] & win
+            out["groups"][f"class {c}"] = error_stats(pred, truth, m)
+    return out
+
+
+def l23_zenith_scores(preds: dict, truth, held, zenith, zeniths) -> dict:
+    """Held-out rRMS (%) of each prediction on L23, pooled and per zenith.
+
+    Promoted from the L23 check of ``design/py/fit_ztt_pb24_nadir.py`` in M9
+    task 1 (the scoring half; loading and predicting stay with the caller).
+
+    Parameters
+    ----------
+    preds : dict
+        ``{name: (n_sample, n_wave) prediction}`` in the space of ``truth``.
+    truth : numpy.ndarray
+        ``(n_sample, n_wave)``.
+    held : numpy.ndarray
+        ``(n_sample,)`` bool, the held-out scenes.
+    zenith : numpy.ndarray
+        ``(n_sample,)`` the solar zenith of each sample.
+    zeniths : sequence
+        The zeniths to report (keys ``f"{z}"``).
+
+    Returns
+    -------
+    dict
+        ``{name: {"held-out": %, "<z>": %, …, "nonphysical_fraction": f}}``,
+        rRMS by :func:`rrms`; the non-physical share is of ``pred ≤ 0`` or
+        NaN on the held-out samples.
+    """
+    out = {}
+    for name, pred in preds.items():
+        row = {"held-out": float(rrms(truth[held], pred[held]))}
+        for z in zeniths:
+            m = held & (zenith == z)
+            row[f"{z}"] = float(rrms(truth[m], pred[m]))
+        row["nonphysical_fraction"] = float(np.mean(~(pred[held] > 0)))
+        out[name] = row
+    return out
