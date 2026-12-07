@@ -888,7 +888,7 @@ set. Recommendation: **(c)**. Each extra objective only repeats task 3's
 fits (seconds each), and PACE5 keeps one noise-model objective in the
 running for task 4. Drop PACE and the P0/P1 family from here on.
 
-**JXP:**
+**JXP:** (c)
 
 ### Design
 
