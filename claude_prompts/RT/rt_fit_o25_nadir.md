@@ -208,8 +208,8 @@ least-squares fit, w<sub>i</sub> on point i (one realisation at one band):
   every band has the same number of points, and P2 already gives each point
   the same say. BAND is the version that differs from the others: absolute
   error within a band, with every band normalised to the same total, so
-  that no spectral region dominates. If you meant something else by (d),
-  say so before task 2.
+  that no spectral region dominates. Open as **Q25** (Q&A/Plan), to be
+  answered before task 2.
 - Not run: a restricted water range (Q20 (c)) and the least-absolute fit
   (Q20 (e)), which you did not select.
 
@@ -828,6 +828,40 @@ noise model for PACE", stated as such wherever the weight is used.
 **JXP:**  Yes, but to be clear those are the uncertainties in the PACE data
 not variances.
 
+**Q25. What does Q20 (d), "equal total weight per band", mean?** *(Claude
+Opus 5.5, 2026-12-07, after task 1.)*
+
+Read literally, (d) is P2 again. P2 weights each point (one realisation at
+one band) by 1/R², so every point has the same say. Every band has the same
+number of points, so every band already carries the same total weight.
+
+In its place the Tasks define **BAND**, w = 1/⟨R²⟩<sub>λ</sub> (the training
+mean of R² at the point's band). Within a band it is the paper's
+absolute-error fit, so bright water dominates dark water. Across bands each
+band's total is scaled to the same size, so the bright blue bands (62% of
+the paper's weight at 400–600 nm) cannot swamp the dark red and NIR. It sits
+between the paper's objective and ours, and it is the only "per band"
+reading that gives a fit different from P2.
+
+Options:
+- (a) **BAND as defined**: absolute error within each band, every band
+  normalised to the same total (spectral balance).
+- (b) **Equal total weight per water class**: relative error, with each of
+  PB24's 12 classes given the same total weight. It differs from P2 because
+  the classes hold different numbers of realisations, and the node refit's
+  error ranges from 0.93% to 5.87% across classes (balance across water
+  types).
+- (c) **Drop (d)**: run only P0–P2 (with and without the cut), PACE and
+  PACE5.
+- (d) **Something else**: say what is balanced, and whether the error within
+  each group is absolute or relative.
+
+Recommendation: **(a) and (b)**. Each is one closed-form fit (seconds), so
+task 2 can report both and task 4 can choose from the numbers. If you have a
+firm intent, pick the one that matches it.
+
+**JXP:**
+
 ### Design
 
 ## Logs
@@ -1021,6 +1055,7 @@ not variances.
     `design`.
   - `grep` finds no O25 identifier in `baselines.py`.
 - **Next:** task 2 (the nadir baseline under the nine objectives), after
-  JXP's review. The BAND definition (Q20 (d)) is still open.
+  JXP's review. The meaning of Q20 (d) is open as Q25 (added
+  2026-12-07 in Q&A/Plan, after the task).
 - No git command that changes state was run.
 
