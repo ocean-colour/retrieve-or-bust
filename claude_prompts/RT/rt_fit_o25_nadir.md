@@ -892,6 +892,211 @@ running for task 4. Drop PACE and the P0/P1 family from here on.
 
 ### Design
 
+*Questions from Claude (Fable 5.2), 2026-12-07, from tasks 2–3. No code and
+no run: every number is from `design/o25_nadir/baseline_metrics.md`,
+`ceilings_report.md` or the CSVs beside them. Held out, nadir, suns 0–70°,
+all 451 bands, `Rrs`, unless stated. Answer inline under each **JXP:**
+line.*
+
+**The numbers the choices rest on** (the node tables; median % unless
+stated):
+
+| | P2 | P2c | PACE5 |
+|---|---|---|---|
+| window median / q90 | 1.16 / 3.77 | 1.13 / 3.72 | 1.66 / 5.49 |
+| θs = 0 | 1.16 | 1.16 | 1.31 |
+| `Rrs` < 0.003 sr⁻¹ (four bins, 55% of points) | 0.73–1.06 | 0.72–1.01 | 1.68–1.87 |
+| `Rrs` 0.003–0.01 / 0.01–0.03 | 1.36 / 2.44 | 1.34 / 2.40 | 1.12 / 2.37 |
+| `Rrs` 0.03–0.06 / > 0.06 (3.2% / 1.4% of points) | 3.12 / 4.33 | 3.48 / 4.83 | 2.52 / 3.08 |
+| 550–600 / 650–700 / 750–800 nm | 0.65 / 1.04 / 1.24 | 0.63 / 1.00 / 1.18 | 1.32 / 1.92 / 2.25 |
+| PACE noise units: median / share ≤ 1 σ | 0.111 / 80.8% | 0.108 / 81.2% | 0.164 / 83.2% |
+| L23 rRMS: held out; 0° / 30° / 60° | 1.45; 0.86 / 1.12 / 2.07 | 1.41; 0.87 / 1.11 / 1.99 | 2.44; 0.82 / 1.37 / 3.90 |
+| cubic in θs, largest \|Δ\| over 0–70° (pp), θs = 0 weighted 1× / 2× / 4× / 8× / exact | 0.037 / 0.040 / 0.041 / 0.042 / 0.043 | 0.037 / 0.039 / 0.041 / 0.042 / 0.043 | 0.045 / 0.048 / 0.050 / 0.051 / 0.053 |
+
+**Q27. Which objective ships?**
+- (a) **P2** (w = 1/R², every point). The objective we score with, and the
+  one the gate is already written for (Q18). Best or within 0.03 pp of best
+  in the window, at θs = 0 and below `Rrs` = 0.003. Its weak side is bright
+  water: 3.12% and 4.33% in the two bins above 0.03 sr⁻¹.
+- (b) **P2c** (P2 fitted on R ≤ 0.06 only). 0.03 pp better in the window
+  median and 0.04 pp on L23; the same at θs = 0. It has never seen the
+  brightest 1.5% of points and is 0.36 and 0.50 pp worse than P2 in the two
+  bright bins. It adds a threshold that must be stated as a domain.
+- (c) **PACE5** (PACE noise with a 5% floor, fitted on 400–699 nm). Better
+  than P2 above `Rrs` = 0.003 sr⁻¹: by 0.24 pp at 0.003–0.01, 0.07 pp at
+  0.01–0.03, and 0.60 and 1.25 pp in the two bright bins. Worse everywhere
+  else: +0.50 pp in the window median, +1.72 pp in q90, +0.15 pp at θs = 0,
+  nearly twice P2's error beyond 550 nm, and 2.44% against 1.45% on L23 (3.90% at
+  60°, above the 2.90% bar at that sun).
+
+Two facts bear on (c). The PACE match-ups never exceed 0.038 sr⁻¹ (99.9% of
+values are below 0.020), so the bins where PACE5 gains most are water the
+open-ocean product rarely shows. And in PACE noise units all three are far
+inside the noise (median 0.11–0.16 σ), so PACE5's noise-based weight buys
+no visible margin there (share within 1 σ 83.2% against 80.8%).
+
+Recommendation: **(a) P2**. P2c's gain is 0.03 pp and is paid for in the
+water it was not fitted on. PACE5 gives up 0.5 pp of median, the red, and
+1 pp of L23 for bright water.
+
+**JXP:**
+
+**Q28. The polynomial degree.** The rule (task 4): the lowest degree within
+0.05 pp of the node table at every sun 0–70°. Largest |Δ| with equal sun
+weights, P2 / P2c / PACE5:
+
+| degree | numbers | P2 | P2c | PACE5 | P2 at 80° / 87.75° (extrapolated) |
+|---|---|---|---|---|---|
+| 2 | 12 | 0.287 | 0.316 | 0.243 | +2.17 / +0.88 |
+| 3 | 16 | 0.037 | 0.037 | 0.045 | +0.96 / +1.62 |
+| 4 | 20 | 0.034 | 0.036 | 0.055 | +0.78 / +1.75 |
+| 5 | 24 | 0.017 | 0.020 | 0.031 | +0.64 / +2.90 |
+
+- The rule gives **degree 3** under every objective. Degree 2 reads
+  0.24–0.32 pp, about five times the rule or more.
+- Degree 4 is no better than 3 at the worst sun (30°). Degree 5 halves the
+  Δ, with eight more numbers and a worse 87.75°.
+- One interaction, only if PACE5 ships: with θs = 0 weighted more heavily
+  (Q29), PACE5's cubic reads 0.048 (2×), 0.050 (4×; 0.0498), 0.051 (8×) and
+  0.053 (exact). So 8× and the exact constraint miss the rule by
+  0.001–0.003 pp, degree 4 misses at every weight (0.055–0.061), and the
+  rule would then ask for degree 5. Under P2 and P2c the cubic stays at or
+  below 0.043 at every weight.
+
+Options: (a) degree 3; (b) degree 5. Recommendation: **(a)**, the rule's
+answer. If PACE5 is chosen in Q27, still (a), with θs = 0 weighted 4× so
+that the rule holds as written.
+
+**JXP:**
+
+**Q29. How heavily is θs = 0 weighted?** Q21 says more heavily. Task 3
+measured four amounts. For the P2 cubic (P2c is the same within 0.002 pp):
+
+| θs = 0 weight | Δ at θs = 0 (pp) | largest \|Δ\| 0–70° (pp, at 30°) | window median % | q90 % |
+|---|---|---|---|---|
+| node table | – | – | 1.163 | 3.77 |
+| 1× | +0.019 | 0.037 | 1.169 | 3.77 |
+| 2× | +0.012 | 0.040 | 1.167 | 3.78 |
+| 4× | +0.007 | 0.041 | 1.166 | 3.78 |
+| 8× | +0.004 | 0.042 | 1.166 | 3.78 |
+| exact | 0.000 | 0.043 | 1.165 | 3.78 |
+
+- Nothing here is large. The whole range of the choice is 0.019 pp at
+  θs = 0 against 0.006 pp at 30°.
+- "Exact" constrains each polynomial to equal the θs = 0 node G. The model
+  at the `l2gen` normalisation geometry is then the per-node fit itself,
+  the best this form can do there. The 16 coefficients carry 4 constraints.
+- Exact leaves no weight to justify, and it gives task 5 a hard test: the
+  four G's at θs = 0 equal the node fit to rounding.
+
+Options: (a) 2×; (b) 4×; (c) 8×; (d) exact. Recommendation: **(d)**.
+
+**JXP:**
+
+**Q30. The task-6 gate, restated.** For the recommendations above (P2,
+cubic, θs = 0 exact), at nadir, suns 0–70°, realisation split held out, all
+451 bands, in `Rrs`:
+- window median **≤ 1.21%** (node table 1.163; task 3's cubic reads 1.165);
+- θs = 0 median **≤ 1.21%** (node table 1.163). With the exact constraint
+  the model equals the node table there, so this line tests the
+  implementation and not the fit;
+- q90 **≤ 4%** (node table 3.77; the cubic 3.78);
+- no non-physical value;
+- L23 rRMS **below 2.90%**. The task text, "held-out rRMS at 0°/30°/60°",
+  can be read as the pooled number or as each sun. The P2 node table reads
+  1.45% pooled and 0.86 / 1.12 / 2.07% per sun, so it passes either way.
+
+If Q27 is answered otherwise, the same construction (node table + 0.05 pp)
+gives: P2c ≤ 1.18% in the window and ≤ 1.21% at θs = 0, q90 ≤ 4%; PACE5
+≤ 1.71% and ≤ 1.36%, q90 ≤ 5.8% (its node table reads 5.49; the same
+headroom as 4% over 3.77). PACE5's node table reads 3.90% on L23 at 60°, so
+it passes the pooled reading (2.44%) and fails the per-sun one before any
+polynomial is fitted.
+
+Options: (a) the numbers above, with L23 required below 2.90% pooled **and**
+at each of the three suns; (b) the numbers above, L23 pooled only.
+Recommendation: **(a)**.
+
+**JXP:**
+
+**Q31. Does any ceiling reopen Q4 or Q5?** You chose (a) for both. What
+task 3 measured against the P2 node table (1.16 / 3.77, 40 numbers):
+
+| | numbers | median | Δ (pp) | q90 | θs = 0 | touches |
+|---|---|---|---|---|---|---|
+| + ω<sub>w</sub>³, ω<sub>p</sub>³ | 60 | 0.87 | −0.29 | 3.17 | 0.99 | Q5 (b) |
+| + ω<sub>w</sub>ω<sub>p</sub> | 50 | 1.09 | −0.07 | 3.27 | 1.19 | Q5 (b) |
+| + both | 70 | 0.82 | −0.35 | 2.86 | 1.01 | Q5 (b) |
+| G's per B<sub>p</sub> bin | 240 | 1.04 | −0.12 | 3.52 | 1.06 | Q5 (d) |
+| G's linear in H | 80 | 0.92 | −0.25 | 3.58 | 0.84 | Q4 |
+| free G per (sun, band) | 18,040 | 0.86 | −0.30 | 3.29 | 0.75 | Q4 |
+
+- **Q4 (wavelength).** A free G at every band buys 0.30 pp with 18,040
+  numbers. The cubic terms buy the same with 20, and stay
+  wavelength-independent. Under PACE5 the per-band G gains nothing (+0.03).
+  "Linear in H" is not a sky input: PB24's H depends on (θs, λ) only, so it
+  is a spectral factor tied to PB24's one sky. Nothing here argues for a
+  λ-dependent G.
+- **Q5 (d), B<sub>p</sub>.** The signal is real (the two lowest bins fall
+  from 1.26 and 2.22% to 0.61 and 0.54%) but it sits in 1.4% of the points,
+  the median moves 0.12 pp, and BING does not supply B<sub>p</sub> (Q6).
+- **Q5 (b), the cubic terms.** This is the one ceiling worth a second
+  look: a quarter of the median error (−0.29 pp; −0.27 under P2c, −0.30
+  under PACE5) and 0.6 pp of q90 for two more G's per sun, with the same
+  inputs and still one closed-form fit. Most of the gain is beyond 600 nm
+  (0.92 → 0.61% at 600–650 nm).
+- **What is not known about the cubic terms.** They were scored on PB24's
+  realisation split only. There is no L23 score, no `Rrs`-bin breakdown and
+  no θs-polynomial version. M8's lesson was that a term calibrated on PB24
+  can fail on L23.
+
+Options:
+- (a) Both stay closed. The four-coefficient form ships as planned. The
+  ceilings go into the report, and the cubic terms are named in task 7's
+  hand-off as the first thing to try next.
+- (b) Reopen Q5 for the cubic terms only. Before task 5, a short task 3b
+  measures the six-coefficient form as a cubic in θs (24 numbers), on L23
+  and by `Rrs` bin, and you then choose between the two forms with those
+  numbers.
+- (c) Reopen Q4.
+
+Recommendation: **(a)**. The model at 1.16% already sits at 0.11 σ of the
+PACE uncertainty in the median, so 0.29 pp changes nothing a retrieval will
+see; and "the published form with two changes" is a clearer thing to ship
+and cite. If the aim were the best nadir model whatever its form, (b) is
+the option to take, and it costs one short task. (c) is not supported by
+the numbers.
+
+**JXP:**
+
+**Q32. The water model the shipped model is documented with.** The model
+takes bb<sub>w</sub> as an input and is fitted with the files' own (Q9).
+Evaluated with `conventions.bb_w` instead (P2): +0.01 pp with
+`mode="extrapolate"`, and +0.09 pp in the median and +0.70 pp in q90 (3.77
+→ 4.47, above the 4% gate figure) with the default `mode="clamp"`. The
+clamp holds the table's last value past 750 nm, where it is up to 31% high
+by 800 nm. Options:
+- (a) Change no default. The model's docstring states both costs and says
+  to use `mode="extrapolate"` whenever bands beyond 750 nm are evaluated.
+  The gate is scored with the files' bb<sub>w</sub>, as the node tables
+  were.
+- (b) Change the default of `conventions.bb_w` to `"extrapolate"`. Every
+  existing caller beyond 750 nm moves, which is a re-baseline under the
+  `forward` freeze.
+
+Recommendation: **(a)**.
+
+**JXP:**
+
+*Not asked, taken as decided.*
+- *Above 70° the polynomial is evaluated as fitted (extrapolated), with a
+  `DomainWarning` (Q21, task 5). The P2 cubic reads +0.96 pp at 80° and
+  +1.62 pp at 87.75° against the node table's 2.88% and 3.21%. Reported in
+  task 6, never gated.*
+- *The one probe cell that missed in task 2 (P2c's absolute RMSE, 1.1045 ×
+  10⁻³, printed 1.11 in the Weighting scheme table and 1.10 by the script)
+  stays recorded as a miss. The table above it in this doc is not edited.*
+
 ## Logs
 
 ### 2026-12-05 — Plan prompt 1: Q&A/Init read, the weighting summary, Q17–Q21 (Claude Fable 5.2)
@@ -1214,3 +1419,49 @@ running for task 4. Drop PACE and the P0/P1 family from here on.
   the −0.29 pp from cubic terms reopens Q5.
 - No git command that changes state was run.
 
+
+### 2026-12-07 — Task 4: the design discussion (Claude Fable 5.2)
+
+- **No code, no run, no new number.** Only this doc and record §7d changed.
+  No pinned number moved.
+- Read: this doc in full (the Tasks, the Weighting scheme, Q1–Q26, the logs
+  of tasks 1–3); `design/o25_nadir/baseline_metrics.md` and
+  `ceilings_report.md`; `poly_scores.csv` and `ceilings_scores.csv` for
+  digits the reports do not print; record §7d.1–§7d.3; the signature of
+  `conventions.bb_w`. Not reread: the papers, `rt_fit_pb24.md`.
+- **Written:** Q&A/Design, **Q27–Q32**, with a table of the numbers the
+  choices rest on; record §7d.4.
+- **The questions and my recommendations.**
+  - Q27, the objective: **P2**. P2c gains 0.03 pp and loses 0.36–0.50 pp
+    above `Rrs` = 0.03; PACE5 gives up 0.50 pp of median and 1 pp of L23
+    for bright water.
+  - Q28, the degree: **cubic** (16 numbers), the rule's answer under every
+    objective.
+  - Q29, the θs = 0 weight: **the exact constraint**. It costs 0.006 pp at
+    30° and makes the model equal the node fit at θs = 0.
+  - Q30, the gate for P2: window and θs = 0 medians ≤ 1.21%, q90 ≤ 4%, no
+    non-physical value, **L23 below 2.90% pooled and at each sun**. Figures
+    for P2c and PACE5 are given in case Q27 goes otherwise.
+  - Q31, reopening Q4 or Q5: **no**. The cubic terms (−0.29 pp for 20
+    numbers) are the only ceiling worth a second look, and they go to the
+    task 7 hand-off. Option (b) is a short task 3b if JXP wants them now.
+  - Q32, the water model: **no default changed**; the docstring states the
+    cost of `conventions.bb_w` and says to use `mode="extrapolate"` beyond
+    750 nm.
+- **Found while reading.**
+  - If PACE5 ships with θs = 0 weighted 8× or exactly, its cubic misses
+    the 0.05 pp rule (0.051, 0.053), degree 4 misses at every weight, and
+    the rule asks for degree 5. P2 and P2c have no such interaction.
+  - The gate's L23 line can be read as pooled or per sun. It matters only
+    for PACE5, whose node table reads 3.90% at 60°. Put to JXP in Q30.
+  - The ceilings of task 3 were scored on PB24 only. None has an L23 score
+    or an `Rrs`-bin breakdown, so the cubic terms' −0.29 pp is not yet
+    evidence that they transfer.
+  - Two summary phrases in Q26 are looser than the table: P2c is 0.36 and
+    0.50 pp worse than P2 above 0.03 sr⁻¹ ("0.4–0.5"), and PACE5 is 0.60
+    and 1.25 pp better there ("about 1 pp"). Q27 quotes the bin values.
+- **Not asked.** How the model behaves above 70° (extrapolated with a
+  `DomainWarning`: Q21 and task 5 already say so). The P2c probe cell of
+  task 2 (a recorded miss; nothing to decide).
+- **Open:** Q27–Q32. Task 5 waits for them.
+- No git command that changes state was run.

@@ -3931,8 +3931,8 @@ tasks and questions Q1–Q16. M9's record will be §7d.
 
 ## 7d. M9 — the O25 form at nadir
 
-*Status: in progress (tasks 1–3 of 7 done, 2026-12-07; §7d.1–§7d.3). Decisions Q1–Q24 and
-the tasks are in
+*Status: in progress (tasks 1–4 of 7 done, 2026-12-07; §7d.1–§7d.4). Decisions Q1–Q26,
+the open design questions Q27–Q32 and the tasks are in
 [`claude_prompts/RT/rt_fit_o25_nadir.md`](../claude_prompts/RT/rt_fit_o25_nadir.md).*
 
 M9 takes the O25 form (Pitarch et al. 2025), refit per node already the best
@@ -4146,6 +4146,35 @@ bb_w. With `mode="extrapolate"` it costs +0.01 pp. With the default
   window median does not move (1.165–1.169%).
 - Outside the window every polynomial extrapolates poorly: the P2 cubic
   reads +0.96 pp at 80° and +1.62 pp at 87.75°.
+
+### 7d.4 Task 4 — the design discussion
+
+2026-12-07 (Fable 5.2). **No code, no run, no new number.** Six questions,
+Q27–Q32, are in the prompt doc's Q&A/Design, each with options and a
+recommendation drawn from §7d.2 and §7d.3. They are **open until JXP
+answers**; task 5 builds what the answers say, not what is recommended
+here.
+
+| | question | recommendation |
+|---|---|---|
+| Q27 | which objective ships | P2 (1.16 / 3.77%; L23 1.45%) |
+| Q28 | the degree in cos θs_w | cubic, 16 numbers (largest \|Δ\| 0.037 pp) |
+| Q29 | the θs = 0 weight | the exact constraint (Δ = 0 at θs = 0; 0.043 pp at 30°) |
+| Q30 | the task-6 gate | medians ≤ 1.21% (window, θs = 0), q90 ≤ 4%, no non-physical value, L23 below 2.90% pooled and per sun |
+| Q31 | reopen Q4 or Q5 | no; the cubic terms (−0.29 pp, 20 numbers) go to the hand-off |
+| Q32 | the water model | no default changed; `mode="extrapolate"` documented beyond 750 nm |
+
+- **PACE5 and the degree rule.** With θs = 0 weighted 8× or exactly,
+  PACE5's cubic reads 0.051 and 0.053 pp, degree 4 misses at every weight
+  (0.055–0.061), and the rule would ask for degree 5. P2 and P2c stay at or
+  below 0.043 pp.
+- **The L23 line of the gate** is ambiguous between the pooled score and
+  each sun. Only PACE5 is sensitive to it (2.44% pooled, 3.90% at 60°).
+- **The ceilings have no L23 score.** Task 3 scored them on PB24's
+  realisation split only, which is the main reason Q31 recommends against
+  shipping the cubic terms now.
+- Above 70° the polynomial is extrapolated with a `DomainWarning` (Q21);
+  not asked again.
 
 ## 8. Cross-cutting conventions (as implemented)
 
