@@ -3931,7 +3931,7 @@ tasks and questions Q1–Q16. M9's record will be §7d.
 
 ## 7d. M9 — the O25 form at nadir
 
-*Status: in progress (tasks 1–2 of 7 done, 2026-12-07; §7d.1–§7d.2). Decisions Q1–Q24 and
+*Status: in progress (tasks 1–3 of 7 done, 2026-12-07; §7d.1–§7d.3). Decisions Q1–Q24 and
 the tasks are in
 [`claude_prompts/RT/rt_fit_o25_nadir.md`](../claude_prompts/RT/rt_fit_o25_nadir.md).*
 
@@ -4071,6 +4071,81 @@ miss is recorded (`probe_misses`) and was not adjusted. The probe's
 `Rrs`-bin shares are of the *training* window rows, not the held-out ones;
 they reproduce exactly there. The strict gate therefore reads FAIL, on that
 single cell.
+
+### 7d.3 Task 3 as built — ceilings and the θs polynomial, measured
+
+2026-12-07 (Opus 5.5). `design/py/ceilings_o25_nadir.py` (`--check`; 89 s)
+writes the following to `design/o25_nadir/`:
+
+- `ceilings_scores.csv`, `ceilings_residuals.csv`, `ceilings_bbw.csv`;
+- `poly_scores.csv`, `poly_coefficients.csv`, `poly_node_tables.csv`;
+- `ceilings_report.md` and `poly_fig_delta.png`.
+
+The objectives are P2, P2c and PACE5 (Q26 (c)). Fits are on the realisation
+split's training side; scores are held out at the window suns. Nothing ships
+and nothing is thresholded. The tests are in `test_o25_nadir.py`: the joint
+polynomial fit equals the stacked fit to every point, a cubic is recovered
+exactly, the exact constraint holds, and the script runs on the miniature
+with `--check`.
+
+**The joint polynomial fit, exactly and cheaply.** Each sun's weighted
+problem is reduced to its 4 × 4 QR factor (R_k, Qᵀy_k). The Legendre
+coefficients θ then minimise Σ c_k‖R_k M_k θ − Qᵀy_k‖², which is identical
+to the joint fit to all 14 M training points. The node G's that the factors
+give agree with the direct `lstsq` to rounding. The θs = 0 constraint uses
+the null-space method. The variable is t ∈ [−1, 1] over
+µ = cos θs_w ∈ [0.7129, 1].
+
+**Ceilings under P2** (held out, median %; the node table reads 1.16 with
+40 numbers):
+
+| form | median | Δ | numbers |
+|---|---|---|---|
+| + ω_w³, ω_p³ | 0.87 | −0.29 | 60 |
+| + ω_w ω_p | 1.09 | −0.07 | 50 |
+| + both | 0.82 | −0.35 | 70 |
+| G's linear in H (a spectral factor per sun) | 0.92 | −0.25 | 80 |
+| free G per (sun, band) | 0.86 | −0.30 | 18,040 |
+| G's per B_p bin | 1.04 | −0.12 | 240 |
+
+P2c gives the same within 0.04 pp.
+
+- **H is not a sky input here.** PB24's H is a function of (θs, λ) alone:
+  its spread across realisations at a fixed sun and band is exactly 0. So
+  "G's linear in H" is a smooth spectral factor, and the H residual cannot
+  be separated from band and sun. The report says so.
+- **B_p.** At fixed (ω_w, ω_p), the node table's signed residual falls
+  monotonically with B_p: +1.48, +1.18, +0.42, +0.01, −0.35, −0.21% over
+  the six bins. 80% of points sit in the 0.01–0.02 bin, where it is zero.
+  Per-B_p tables halve the error in the two lowest bins (1.26 → 0.61 and
+  2.22 → 0.54%) but move the window median only 0.12 pp.
+- **PACE5** gains −0.30 pp from the cubic terms and nothing from a free
+  per-band G (+0.03).
+
+**The water model (Q9).** `conventions.bb_w` is 0.35% above the files'
+bb_w. With `mode="extrapolate"` it costs +0.01 pp. With the default
+`"clamp"` it costs +0.09 pp and +0.7 pp in q90, because its table stops at
+750 nm and the clamped value is up to 31% high at 800 nm.
+
+**The θs polynomial** (largest |Δ| against the node table's per-sun median,
+0–70°, pp; equal sun weights):
+
+| degree | P2 | P2c | PACE5 |
+|---|---|---|---|
+| 1 | 1.275 | 1.403 | 1.683 |
+| 2 | 0.287 | 0.316 | 0.243 |
+| 3 | 0.037 | 0.037 | 0.045 |
+| 4 | 0.034 | 0.036 | 0.055 |
+| 5 | 0.017 | 0.020 | 0.031 |
+
+- The Q3 prediction (a cubic within 0.05 pp at every sun) holds **as
+  predicted** for all three objectives.
+- The worst sun for degrees 3–4 is 30° (+0.03 to +0.05 pp).
+- Weighting θs = 0 more (2×, 4×, 8×, exact) moves the θs = 0 Δ from +0.019
+  to 0 for P2. It raises the cubic's worst Δ only to 0.043 pp, and the
+  window median does not move (1.165–1.169%).
+- Outside the window every polynomial extrapolates poorly: the P2 cubic
+  reads +0.96 pp at 80° and +1.62 pp at 87.75°.
 
 ## 8. Cross-cutting conventions (as implemented)
 
@@ -4275,6 +4350,7 @@ design/py/
   gen_ztt_nadir_reference.py ✅ M8 writes ztt_nadir_reference.npz (run on the pre-change tree)
   reproduce_o25.py           ✅ M8 O25 paper-recipe refit vs published LUT + published score; --check
   run_o25_nadir.py           ✅ M9 task 2 O25 node tables at nadir under eight objectives → o25_nadir/baseline_*; --check
+  ceilings_o25_nadir.py      ✅ M9 task 3 ceilings, bb_w cost, the θs polynomial → o25_nadir/ceilings_*, poly_*; --check
 design/ztt_l23/              ✅ M7 coefficients, metrics, probes, ladder, figures
 design/validation/
   metrics.md                 ✅ M4 every model x split, per zenith, per B_p bin

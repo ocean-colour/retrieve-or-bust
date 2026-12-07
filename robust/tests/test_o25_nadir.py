@@ -243,3 +243,101 @@ def test_committed_tables_reproduce_their_probe_numbers(committed, jax_x64):
     np.testing.assert_allclose(
         O25.Rrs_o25_nodes(G[0], w_bw, w_bp), np.asarray(ref)[:, 0], rtol=1e-13
     )
+
+
+# ------------------------------------------------ task 3: the polynomial ---
+CEILINGS = REPO / "design" / "py" / "ceilings_o25_nadir.py"
+
+
+@pytest.fixture(scope="module")
+def ceilings():
+    before = os.environ.get("JAX_ENABLE_X64")
+    sys.path.insert(0, str(CEILINGS.parent))
+    spec = importlib.util.spec_from_file_location("ceilings_o25_nadir", CEILINGS)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    if before is None:
+        os.environ.pop("JAX_ENABLE_X64", None)
+    else:
+        os.environ["JAX_ENABLE_X64"] = before
+    return module
+
+
+def _sun_problems(G_of_t, t, n=300, seed=5, noise=0.01):
+    """Per sun: albedos, noisy targets from ``G_of_t``, P2 weights, and the
+    QR factors the script builds."""
+    rng = np.random.default_rng(seed)
+    out = []
+    for k, tk in enumerate(t):
+        *_, w_bw, w_bp, _ = synthetic(n=n, seed=seed + k)
+        R = O25.Rrs_o25_nodes(G_of_t(tk), w_bw, w_bp)
+        R = R * (1 + noise * rng.standard_normal(n))
+        out.append((w_bw, w_bp, R, 1 / R**2))
+    return out
+
+
+def _factors(problems):
+    Rs, qs, G = [], [], []
+    for w_bw, w_bp, R, w in problems:
+        s = np.sqrt(w)
+        X = np.stack([w_bw, w_bw**2, w_bp, w_bp**2], -1) * s[:, None]
+        Q, Rk = np.linalg.qr(X)
+        Rs.append(Rk)
+        qs.append(Q.T @ (R * s))
+        G.append(np.linalg.solve(Rk, qs[-1]))
+    return np.array(Rs), np.array(qs), np.array(G)
+
+
+def test_joint_fit_from_factors_is_the_fit_to_every_point(ceilings):
+    t = np.linspace(1, -1, 8)
+    probs = _sun_problems(lambda tk: G_TRUE * (1 + 0.1 * tk), t)
+    Rs, qs, G = _factors(probs)
+    window = np.ones(8, bool)
+    for th0 in (1, 4):
+        coef = ceilings.fit_poly(Rs, qs, G, t, window, 2, th0)
+        # Direct: stack every point with its weight (× th0 at sun 0).
+        L = ceilings.legendre(t, 2)
+        rows, ys = [], []
+        for k, (w_bw, w_bp, R, w) in enumerate(probs):
+            c = th0 if k == 0 else 1.0
+            s = np.sqrt(c * w)
+            base = np.stack([w_bw, w_bw**2, w_bp, w_bp**2], -1)
+            rows.append(np.kron(base, L[k][None, :]) * s[:, None])
+            ys.append(R * s)
+        direct = np.linalg.lstsq(np.concatenate(rows), np.concatenate(ys), rcond=None)
+        np.testing.assert_allclose(coef.reshape(-1), direct[0], rtol=1e-8)
+
+
+def test_polynomial_recovers_a_cubic_and_honours_the_exact_constraint(ceilings):
+    t = np.linspace(1, -1, 8)
+    truth = lambda tk: G_TRUE * (1 + 0.1 * tk - 0.05 * tk**2 + 0.02 * tk**3)  # noqa: E731
+    Rs, qs, G = _factors(_sun_problems(truth, t, noise=0.0))
+    window = np.ones(8, bool)
+    G3 = ceilings.eval_poly(ceilings.fit_poly(Rs, qs, G, t, window, 3, 1), t)
+    np.testing.assert_allclose(G3, np.array([truth(x) for x in t]), rtol=1e-8)
+    for d in (1, 2):
+        Ge = ceilings.eval_poly(ceilings.fit_poly(Rs, qs, G, t, window, d, "exact"), t)
+        np.testing.assert_allclose(Ge[0], G[0], rtol=1e-10)
+    # Weighting sun 0 more pulls the low-degree fit towards its node value.
+    gaps = [
+        np.abs(
+            ceilings.eval_poly(ceilings.fit_poly(Rs, qs, G, t, window, 1, w), t)[0]
+            - G[0]
+        ).sum()
+        for w in (1, 2, 4, 8)
+    ]
+    assert gaps == sorted(gaps, reverse=True)
+
+
+def test_ceilings_script_runs_on_the_miniature_and_passes_its_check(
+    ceilings, pb24_cache_dir, tmp_path
+):
+    out = tmp_path / "out"
+    argv = ["--cache-dir", str(pb24_cache_dir), "--out-dir", str(out),
+            "--no-figures", "--quiet"]  # fmt: skip
+    assert ceilings.main(argv) == 0
+    text = (out / "poly_scores.csv").read_text()
+    # 3 objectives × (node + 5 degrees × 5 treatments) rows + header.
+    assert text.count("\n") == 1 + 3 * (1 + 25)
+    assert ceilings.main([*argv, "--check"]) == 0

@@ -1158,3 +1158,59 @@ running for task 4. Drop PACE and the P0/P1 family from here on.
   P2, P2c and PACE5.
 - No git command that changes state was run.
 
+### 2026-12-07 — Task 3: ceilings and the θs polynomial, measured (Claude Opus 5.5)
+
+- **Read first:** JXP's answer to Q26: (c), objectives P2, P2c and PACE5.
+- **No pinned number moved; no package code changed.** Record §7d.3
+  written; the module index updated.
+- **Built.**
+  - `design/py/ceilings_o25_nadir.py` (`--check`; 89 s, one process),
+    writing `design/o25_nadir/ceilings_{scores,residuals,bbw}.csv`,
+    `poly_{scores,coefficients,node_tables}.csv`, `ceilings_report.md` and
+    `poly_fig_delta.png`.
+  - Three tests in `test_o25_nadir.py`: the joint fit from per-sun QR
+    factors equals the stacked fit to every point; a cubic is recovered
+    exactly and the exact θs = 0 constraint holds; the script runs end to
+    end on the miniature with `--check`.
+- **Prediction (Q3), stated plainly.** The equal-weight cubic is within
+  0.05 pp of the node table at every sun 0–70°: **as predicted** for all
+  three objectives (largest |Δ| 0.037 / 0.037 / 0.045 pp for P2 / P2c /
+  PACE5). Degree 2 misses by 0.24–0.32 pp. The worst sun for degrees 3–4
+  is 30°.
+- **What the four-coefficient form gives up** (P2, node table 1.16%):
+  - cubic terms −0.29 pp; cross term −0.07; both −0.35 (0.82%, q90 3.77 →
+    2.86);
+  - a free G per (sun, band) −0.30 (18,040 numbers);
+  - G's linear in H −0.25;
+  - per-B_p tables −0.12.
+  - P2c is the same to within 0.04 pp. Under PACE5 the cubic gains
+    −0.30 pp and the per-band G nothing.
+- **Found: PB24's H is a function of (θs, λ) alone.** Its spread across
+  realisations is exactly 0. So "G's linear in H" is a smooth spectral
+  factor, not a sky input, and the H residual cannot be separated from
+  band and sun. The adjusted H row of my first version was identically
+  zero for that reason and was removed. The report says why.
+- **B_p at fixed albedos.** The node table's signed residual falls
+  monotonically with B_p (+1.5% in the lowest bin, −0.35% at 0.02–0.03).
+  80% of points sit in the 0.01–0.02 bin, where it is zero. This is a real
+  phase-function signal, but in a small share of the water.
+- **The water model (Q9).** `conventions.bb_w` costs +0.01 pp with
+  `mode="extrapolate"` and +0.09 pp (q90 +0.7) with the default
+  `"clamp"`, because its table stops at 750 nm. The median ratio to the
+  files' bb_w is 1.0035.
+- **θs = 0 weighting.** 2×, 4×, 8× and exact all take the θs = 0 Δ from
+  +0.02 to 0 pp (P2 cubic). The worst window Δ rises only to 0.043 pp, and
+  the window median stays at 1.165–1.169%. Every polynomial extrapolates
+  poorly: the P2 cubic reads +0.96 pp at 80° and +1.62 pp at 87.75°.
+- **Gate: passed.**
+  - Every number is in a committed CSV, and `--check` is identical, figure
+    included.
+  - `run_o25_nadir.py --check` is still identical.
+  - Suite: 967 passed / 5 skipped with the data; 883 passed / 89 skipped
+    without it or the O25 checkout. ruff is clean.
+- **Next:** task 4 (Fable), the design discussion. Points worth raising
+  there: the polynomial degree (the cubic meets the rule); the θs = 0
+  weight (little cost); the `mode="extrapolate"` water model; and whether
+  the −0.29 pp from cubic terms reopens Q5.
+- No git command that changes state was run.
+
