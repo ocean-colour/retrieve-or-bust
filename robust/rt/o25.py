@@ -57,6 +57,13 @@ __all__ = [  # noqa: RUF022  - grouped by role
     "O25_PUBLISHED_DPHI",
     "o25_checkout_dir",
     "o25_published_table",
+    # M9: fitting objectives
+    "O25_OBJECTIVES",
+    "O25_PACE5_FRACTION",
+    "o25_albedos",
+    "o25_objective_weights",
+    "fit_o25_weighted",
+    "Rrs_o25_nodes",
 ]
 
 
@@ -784,3 +791,132 @@ def o25_published_table(path=None, *, azimuth: str = "pb24") -> O25Table:
         G=G,
         provenance=provenance,
     )
+
+
+# ------------------------------------------------ M9: fitting objectives -----
+
+#: The fitting objectives of M9 (``rt_fit_o25_nadir.md``, Tasks; Q20, Q22,
+#: Q23, Q25). Each is a closed-form weighted least-squares fit with weight
+#: ``w_i`` on point ``i`` (one realisation at one band):
+#:
+#: - ``"P0"``, ``"P1"``, ``"P2"``: ``w = 1/R^p``, every band. ``P2`` is
+#:   relative least squares (the fair objective of M4-M8).
+#: - ``"P0c"``, ``"P1c"``, ``"P2c"``: the same, points with ``R > 0.06``
+#:   dropped. ``P0c`` is the paper's objective.
+#: - ``"PACE"``: ``w = 1/sigma(lambda)^2``, ``sigma`` the typical PACE
+#:   uncertainty (:func:`robust.pace.noise.sigma_typical_at`); 400-699 nm only.
+#: - ``"PACE5"``: ``w = 1/(sigma(lambda)^2 + (0.05 R)^2)``; 400-699 nm only.
+#:
+#: Q25 dropped the per-band objective of Q20 (d).
+O25_OBJECTIVES = ("P0", "P1", "P2", "P0c", "P1c", "P2c", "PACE", "PACE5")
+
+#: float: The fractional floor of ``"PACE5"``.
+O25_PACE5_FRACTION = 0.05
+
+
+def o25_albedos(a, bb_w, bb_p) -> tuple[np.ndarray, np.ndarray]:
+    """``(w_bw, w_bp) = (bb_w, bb_p) / (a + bb_w + bb_p)``, NumPy float64."""
+    a, bb_w, bb_p = (np.asarray(x, dtype=np.float64) for x in (a, bb_w, bb_p))
+    denom = a + bb_w + bb_p
+    return bb_w / denom, bb_p / denom
+
+
+def o25_objective_weights(objective: str, R, sigma=None) -> np.ndarray:
+    """The point weights of one of :data:`O25_OBJECTIVES`.
+
+    Parameters
+    ----------
+    objective : str
+    R : numpy.ndarray
+        The target reflectance at each point, sr^-1.
+    sigma : numpy.ndarray, optional
+        The PACE uncertainty at each point (broadcast against ``R``), NaN
+        where there is none; required by ``"PACE"`` and ``"PACE5"``.
+
+    Returns
+    -------
+    numpy.ndarray
+        ``w >= 0`` of ``R``'s shape; ``0`` marks a point the objective leaves
+        out (above the cut, or outside the PACE bands).
+
+    Raises
+    ------
+    ValueError
+        On an unknown objective, a missing ``sigma``, or a non-positive
+        ``R`` where a power weight needs it.
+    """
+    R = np.asarray(R, dtype=np.float64)
+    if objective in ("PACE", "PACE5"):
+        if sigma is None:
+            raise ValueError(f"objective {objective!r} needs sigma")
+        s2 = np.broadcast_to(np.asarray(sigma, dtype=np.float64), R.shape) ** 2
+        if objective == "PACE5":
+            s2 = s2 + (O25_PACE5_FRACTION * R) ** 2
+        with np.errstate(invalid="ignore"):
+            return np.where(np.isfinite(s2), 1.0 / s2, 0.0)
+    if objective not in O25_OBJECTIVES:
+        raise ValueError(f"unknown objective {objective!r}; one of {O25_OBJECTIVES}")
+    p = int(objective[1])
+    if p and np.any(R <= 0):
+        raise ValueError(f"objective {objective!r} needs R > 0")
+    w = R ** (-float(p)) if p else np.ones_like(R)
+    if objective.endswith("c"):
+        w = np.where(R <= O25_RRS_CEILING, w, 0.0)
+    return w
+
+
+def fit_o25_weighted(w_bw, w_bp, R, weight) -> np.ndarray:
+    """The four G's minimising ``sum w (R_hat - R)^2``, closed form.
+
+    ``R_hat = Gw0 w_bw + Gw1 w_bw^2 + Gp0 w_bp + Gp1 w_bp^2`` is linear in
+    the G's, so this is one ``lstsq`` on the rows scaled by ``sqrt(w)``.
+    Points with ``w == 0`` are dropped first.
+
+    Parameters
+    ----------
+    w_bw, w_bp, R, weight : numpy.ndarray
+        Any common shape; one point per element.
+
+    Returns
+    -------
+    numpy.ndarray
+        ``(Gw0, Gw1, Gp0, Gp1)``, float64.
+
+    Raises
+    ------
+    ValueError
+        With fewer than four weighted points.
+    """
+    w_bw, w_bp, R, weight = (
+        np.asarray(x, dtype=np.float64).reshape(-1) for x in (w_bw, w_bp, R, weight)
+    )
+    keep = weight > 0
+    if keep.sum() < 4:
+        raise ValueError("fit_o25_weighted: fewer than four weighted points")
+    s = np.sqrt(weight[keep])
+    wb, wp = w_bw[keep], w_bp[keep]
+    design = np.stack([wb, wb**2, wp, wp**2], axis=-1) * s[:, None]
+    beta, *_ = np.linalg.lstsq(design, R[keep] * s, rcond=None)
+    return beta
+
+
+def Rrs_o25_nodes(G, w_bw, w_bp) -> np.ndarray:
+    """O25 at its own nodes, NumPy float64: ``G`` broadcast on the albedos.
+
+    Parameters
+    ----------
+    G : array_like
+        ``(..., 4)`` coefficients, broadcastable against the albedos once
+        their trailing axis is added (e.g. ``(S, 1, 4)`` against
+        ``(n, S, W)`` albedos).
+    w_bw, w_bp : numpy.ndarray
+
+    Returns
+    -------
+    numpy.ndarray
+        ``(Gw0 + Gw1 w_bw) w_bw + (Gp0 + Gp1 w_bp) w_bp``, the form of
+        :func:`Rrs_o25`.
+    """
+    G = np.asarray(G, dtype=np.float64)
+    Gw0, Gw1, Gp0, Gp1 = (G[..., i] for i in range(4))
+    return (Gw0 + Gw1 * w_bw) * w_bw + (Gp0 + Gp1 * w_bp) * w_bp

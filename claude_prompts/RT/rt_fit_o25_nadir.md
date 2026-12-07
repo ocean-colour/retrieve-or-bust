@@ -862,6 +862,34 @@ firm intent, pick the one that matches it.
 
 **JXP:**  Use (c), ie. drop (d)
 
+**Q26. Which objectives should task 3 measure under?** *(Claude Opus 5.5,
+2026-12-07, after task 2.)* Task 3 runs under P2 "and under any other
+objective JXP names after task 2". The held-out numbers (`Rrs`, median /
+q90 %; `design/o25_nadir/baseline_metrics.md`):
+
+| | P2 | P2c | PACE5 | P1 | P0c (paper) | PACE |
+|---|---|---|---|---|---|---|
+| window | 1.16 / 3.77 | **1.13 / 3.72** | 1.66 / 5.49 | 1.87 / 6.06 | 3.11 / 11.38 | 4.55 / 8.77 |
+| θs = 0 | 1.16 | 1.16 | 1.31 | 1.52 | 2.37 | 5.98 |
+| `Rrs` > 0.03 (bright 4.6%) | 3.12–4.33 | 3.48–4.83 | 2.52–3.08 | 2.38–2.91 | 2.22–2.77 | 2.63–3.74 |
+| L23 held out | 1.45 | **1.41** | 2.44 | 2.77 | 4.87 | 4.29 |
+
+- **PACE fails its prediction** (4.55%, predicted 2–3.5%). It has the
+  lowest RMS in PACE noise units, which is what it minimises, but within a
+  band it is an absolute fit, so PB24's brightest water (up to 0.19 sr⁻¹,
+  five times the brightest PACE match-up) decides it.
+- **P2c is P2 with its bright points removed.** It is 0.03 pp better
+  overall and on L23, and 0.4–0.5 pp worse above `Rrs` = 0.03.
+- **PACE5 is the bright-water compromise.** It is 0.5 pp worse in the
+  median than P2 and about 1 pp better above 0.03 sr⁻¹.
+
+Options: (a) P2 only; (b) P2 and P2c; (c) P2, P2c and PACE5; (d) another
+set. Recommendation: **(c)**. Each extra objective only repeats task 3's
+fits (seconds each), and PACE5 keeps one noise-model objective in the
+running for task 4. Drop PACE and the P0/P1 family from here on.
+
+**JXP:**
+
 ### Design
 
 ## Logs
@@ -1057,5 +1085,76 @@ firm intent, pick the one that matches it.
 - **Next:** task 2 (the nadir baseline under the nine objectives), after
   JXP's review. The meaning of Q20 (d) is open as Q25 (added
   2026-12-07 in Q&A/Plan, after the task).
+- No git command that changes state was run.
+
+### 2026-12-07 — Task 2: the nadir baseline under every objective (Claude Opus 5.5)
+
+- **Read first:** JXP's answer to Q25: (c), drop (d). Eight objectives
+  were run (P0, P1, P2, P0c, P1c, P2c, PACE, PACE5); BAND was not.
+- **No pinned number moved.** The package only gained code: no existing
+  function changed and nothing was re-baselined. Record §7d.2 written; the
+  module index updated.
+- **Built.**
+  - `design/py/run_o25_nadir.py` (`--check`; 71 s, one process), writing
+    `design/o25_nadir/baseline_{node_tables.json, metrics.json,
+    metrics.md, per_band.csv, breakdowns.csv, fig_objectives.png,
+    fig_rrs_bins.png, fig_per_band.png}`.
+  - Package: `robust.rt.o25` (`O25_OBJECTIVES`, `o25_albedos`,
+    `o25_objective_weights`, `fit_o25_weighted`, `Rrs_o25_nodes`),
+    `robust.pace.noise` (`PACE_NOISE_CSV`, `read_sigma_typical`,
+    `sigma_typical_at`, NaN outside 400–699 nm) and
+    `robust.rt.conventions.invert_nadir_transfer`.
+  - Tests: `robust/tests/test_o25_nadir.py`.
+- **Results** (held out, nadir, suns 0–70°, all 451 bands, `Rrs`, median /
+  q90 %):
+
+  | P0 | P1 | P2 | P0c | P1c | P2c | PACE | PACE5 |
+  |---|---|---|---|---|---|---|---|
+  | 2.89 / 6.95 | 1.87 / 6.06 | 1.16 / 3.77 | 3.11 / 11.38 | 2.08 / 6.63 | **1.13 / 3.72** | 4.55 / 8.77 | 1.66 / 5.49 |
+
+  - References: published 3.09 / 11.68 (in sample), ZTT 4.91 / 23.06,
+    Gordon 6.53 / 17.39. In `rrs`, ZTT reads 4.36% and Gordon 6.52%, as
+    in M8.
+  - P2 in `rrs`: 1.68% through the transfer, 1.37% fitted to `rrs`
+    directly.
+  - B_p-band split: P2 0.96%, P2c 0.91%.
+  - L23 (held out, `Rrs`): P2 1.45%, P2c 1.41%, PACE5 2.44%, published
+    5.22%; every P2-family table is below the 2.90% bar.
+  - No node table produces a non-physical value.
+  - In PACE noise units every P2-family table reads a median of 0.11 σ,
+    with 81% of points within 1 σ.
+- **Predictions, stated plainly.**
+  - P2 and P0c reproduce: **as predicted**.
+  - PACE reads 4.55%: **outside the predicted 2–3.5%**, and worse than
+    P0c in both the red and the blue (**not as predicted**).
+  - PACE5 reads 1.66%, between P2 and P1: **as predicted**.
+  - The PACE fit is right: it has the lowest RMS in noise units (7.28,
+    against 8.23 for P2), which is what it minimises. The objective is
+    wrong for PB24. Within a band it is absolute, and PB24 reaches
+    0.19 sr⁻¹.
+- **Gate: committed numbers pass; probe one digit short.**
+  - Committed numbers: P2 and P0c reproduce to every digit; the published
+    table to its printed digits (q90 off by 3 × 10⁻⁴ pp).
+  - Probe table: every cell but one reproduces. P2c's absolute RMSE is
+    1.1045 × 10⁻³ and prints 1.10, against the doc's 1.11. That cell is
+    recorded in `probe_misses`, not adjusted, so the strict gate reads
+    FAIL on it alone.
+  - The probe's `Rrs`-bin *shares* turned out to be of the training window
+    rows (its medians are held out). They reproduce exactly there, and the
+    script now compares against those.
+  - `--check` identical, figures included.
+  - Suite: 964 passed / 5 skipped with the data; 880 passed / 89 skipped
+    without `$OS_COLOR`, `$PAB_DATA_DIR` or the O25 checkout.
+  - The M8 `--check`s (`fit_ztt_pb24_nadir`, `reproduce_o25`) are still
+    identical. ruff check and format are clean.
+- **Notes.**
+  - ZTT's rRMS (17,529%) and absolute RMSE are set by a few values far
+    outside its bb/a domain. The report says so; its median and q90 are
+    M8's.
+  - `node` was not available, so the dataviz palette validator was not
+    run. The figures use the house Okabe–Ito palette with a distinct line
+    style per series.
+- **Open: Q26** (which objectives task 3 measures under). Recommendation:
+  P2, P2c and PACE5.
 - No git command that changes state was run.
 

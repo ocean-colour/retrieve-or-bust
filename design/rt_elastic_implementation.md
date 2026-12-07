@@ -3931,7 +3931,7 @@ tasks and questions Q1–Q16. M9's record will be §7d.
 
 ## 7d. M9 — the O25 form at nadir
 
-*Status: in progress (task 1 of 7 done, 2026-12-07; §7d.1). Decisions Q1–Q24 and
+*Status: in progress (tasks 1–2 of 7 done, 2026-12-07; §7d.1–§7d.2). Decisions Q1–Q24 and
 the tasks are in
 [`claude_prompts/RT/rt_fit_o25_nadir.md`](../claude_prompts/RT/rt_fit_o25_nadir.md).*
 
@@ -4001,6 +4001,76 @@ passed, 5 skipped with the data (931 passed, 5 skipped before; the 15 new are
 and `$PAB_DATA_DIR` unset and `$O25_DIR` pointing nowhere. ruff check and
 format clean on `robust` and `design`. No O25 identifier is left in
 `baselines.py` (its docstring names the new module and the prompt doc).
+
+### 7d.2 Task 2 as built — the nadir baseline under every objective
+
+2026-12-07 (Opus 5.5). `design/py/run_o25_nadir.py` (`--check`) writes
+`design/o25_nadir/baseline_*`: `node_tables.json`, `metrics.{json,md}`,
+`per_band.csv`, `breakdowns.csv` and three figures. It runs in 71 s in one
+process.
+
+**What it does.** The O25 form at θv = 0 is fitted as a node table (four G's
+per sun, ten suns) on the realisation split's 4,000 training realisations,
+once per objective, as one closed-form weighted `lstsq` per sun. The eight
+objectives are P0/P1/P2, the same with the 0.06 cut, PACE and PACE5. Q25
+dropped BAND. Each table is scored on the 1,000 held-out realisations, suns
+0–70°, all 451 bands. The references are O25 as published (the LUT's θv = 0
+column, the same at all 13 azimuths, in sample), ZTT (PB24_nadir) and Gordon,
+through the shipped downwelling transfer. Also scored:
+
+- two OLCI-band fits (the probe's);
+- one P2 fit to PB24's `rrs`;
+- `rrs` through the inverse transfer;
+- the B_p-band split (refit on its own training side);
+- L23 (never fitted).
+
+**Added to the package.**
+
+- `robust.rt.o25`: `O25_OBJECTIVES`, `O25_PACE5_FRACTION`, `o25_albedos`,
+  `o25_objective_weights`, `fit_o25_weighted` (rows scaled by √w, zero
+  weights dropped) and `Rrs_o25_nodes`.
+- `robust.pace.noise`: `PACE_NOISE_CSV`, `read_sigma_typical`, and
+  `sigma_typical_at`, which is NaN outside 400–699 nm (Q23 (b)).
+- `robust.rt.conventions`: `invert_nadir_transfer`.
+
+The tests are in `test_o25_nadir.py`: 15 functions with 8 parametrised
+cases. `fit_o25_weighted` agrees with `fit_o25_table` (both P2 and P0c) to
+1e-9. The script runs end to end on the miniature and passes `--check`. The
+committed run's digest and gate record are checked.
+
+**Results** (held out, `Rrs`, median / q90 %): P0 2.89 / 6.95, P1 1.87 /
+6.06, **P2 1.16 / 3.77**, P0c 3.11 / 11.38, P1c 2.08 / 6.63, **P2c 1.13 /
+3.72**, PACE 4.55 / 8.77, PACE5 1.66 / 5.49. The references read: published
+3.09 / 11.68, ZTT 4.91 / 23.06, Gordon 6.53 / 17.39.
+
+- In `rrs`, P2 reads 1.68% through the transfer and 1.37% fitted to `rrs`
+  directly. ZTT reads 4.36% and Gordon 6.52%, as in M8.
+- On the B_p-band split, P2 reads 0.96% and P2c 0.91%.
+- On L23 (held out, `Rrs`), P2 reads 1.45% and P2c 1.41%, against 5.22% for
+  the published table and 0.71% for the L23 refit.
+- No node table produces a non-physical value.
+
+**The predictions.**
+
+- P2 and P0c reproduce: **as predicted**.
+- PACE reads 4.55%: **outside** the predicted 2–3.5%. It is worse than P0c
+  both in the red and in the blue, so its band prediction failed too.
+- PACE5 reads 1.66%, between P2 and P1: **as predicted**.
+
+PACE has the lowest RMS in PACE noise units of all models (7.28, against
+8.23 for P2), which is what it minimises, so the fitter is right. The
+objective itself is the problem. Within a band it is an absolute fit, and
+PB24's `Rrs` runs to 0.19 sr⁻¹, five times the brightest PACE match-up.
+
+**Gate.** The committed numbers reproduce: P2 1.1632 / 3.7715 / 2.3899 and
+P0c 3.1103 / 11.3769 / 6.4048, both to every digit; the published table
+3.0930 / 11.6810 / 6.5451 (q90 3.08 × 10⁻⁴ pp from the committed value).
+The probe table reproduces in every cell but one. Its P2c absolute RMSE is
+1.1045 × 10⁻³, which prints as 1.10 against the doc's 1.11. That one-digit
+miss is recorded (`probe_misses`) and was not adjusted. The probe's
+`Rrs`-bin shares are of the *training* window rows, not the held-out ones;
+they reproduce exactly there. The strict gate therefore reads FAIL, on that
+single cell.
 
 ## 8. Cross-cutting conventions (as implemented)
 
@@ -4185,6 +4255,7 @@ robust/
     test_o25_published.py ✅ M8 15 tests — task 5 (published LUT reader, rrs_max)
     test_o25.py        ✅ M9 the O25 half of test_baselines.py, moved (§7d.1)
     test_pb24_nadir.py ✅ M9 the nadir batch, scoring and transfer (§7d.1)
+    test_o25_nadir.py  ✅ M9 the objectives, run_o25_nadir.py end to end (§7d.2)
 
 design/py/
   train_emulator.py          ✅ M3 real training run (~60 s; --dry-run, --out)
@@ -4203,6 +4274,7 @@ design/py/
   fit_surface_fresnel.py     ✅ M8 FresnelTransfer fit + held-out table (surface_fresnel.md/.csv); --check
   gen_ztt_nadir_reference.py ✅ M8 writes ztt_nadir_reference.npz (run on the pre-change tree)
   reproduce_o25.py           ✅ M8 O25 paper-recipe refit vs published LUT + published score; --check
+  run_o25_nadir.py           ✅ M9 task 2 O25 node tables at nadir under eight objectives → o25_nadir/baseline_*; --check
 design/ztt_l23/              ✅ M7 coefficients, metrics, probes, ladder, figures
 design/validation/
   metrics.md                 ✅ M4 every model x split, per zenith, per B_p bin

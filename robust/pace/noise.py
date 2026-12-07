@@ -454,6 +454,65 @@ def summarize_noise(spectra: MatchupSpectra) -> NoiseSummary:
     )
 
 
+#: The committed per-band table (``python -m robust.pace.noise --out ...``,
+#: rt_fit_o25_nadir.md Plan prompt 2): the input of every PACE-weighted fit,
+#: so no fit needs ``$PAB_DATA_DIR``.
+PACE_NOISE_CSV = (
+    Path(__file__).resolve().parents[2] / "design" / "o25_nadir" / "pace_rrs_noise.csv"
+)
+
+
+def read_sigma_typical(path=None) -> tuple[np.ndarray, np.ndarray]:
+    """``(wave, sigma_q50)`` from a table written by :meth:`NoiseSummary.to_csv`.
+
+    Parameters
+    ----------
+    path : str or Path, optional
+        Default :data:`PACE_NOISE_CSV`.
+
+    Returns
+    -------
+    tuple of numpy.ndarray
+        Wavelengths (nm, ascending) and the median absolute uncertainty
+        (sr^-1), float64.
+    """
+    path = Path(PACE_NOISE_CSV if path is None else path)
+    with path.open(newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    wave = np.array([float(r["wave"]) for r in rows])
+    sigma = np.array([float(r["sigma_q50"]) for r in rows])
+    if np.any(np.diff(wave) <= 0):
+        raise ValueError(f"{path}: wavelengths are not ascending")
+    return wave, sigma
+
+
+def sigma_typical_at(wave, path=None) -> np.ndarray:
+    """The typical PACE uncertainty at ``wave``, **NaN outside the table**.
+
+    Linear interpolation in wavelength, across any gap inside the table
+    (588-613 nm in the committed one). Unlike
+    :meth:`NoiseSummary.sigma_typical` nothing is held at the edges: outside
+    the tabulated range (400-699 nm) there is no estimate
+    (rt_fit_o25_nadir.md Q23 (b)).
+
+    Parameters
+    ----------
+    wave : array_like
+        nm.
+    path : str or Path, optional
+        Default :data:`PACE_NOISE_CSV`.
+
+    Returns
+    -------
+    numpy.ndarray
+        sr^-1, shape of ``wave``.
+    """
+    w_tab, s_tab = read_sigma_typical(path)
+    wave = np.asarray(wave, dtype=float)
+    out = np.interp(wave, w_tab, s_tab)
+    return np.where((wave >= w_tab[0]) & (wave <= w_tab[-1]), out, np.nan)
+
+
 def main(argv=None) -> int:
     """Write the per-band summary as CSV.
 

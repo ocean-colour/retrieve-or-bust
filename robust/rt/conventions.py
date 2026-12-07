@@ -89,6 +89,7 @@ __all__ = [  # noqa: RUF022  - grouped by role, not alphabetical
     "NADIR_TRANSFER_SHIPPED_TD",
     "fit_nadir_transfers",
     "apply_nadir_transfer",
+    "invert_nadir_transfer",
     "nadir_transfers",
     # Geometry-aware surface transfer (M5)
     "SurfaceTransfer",
@@ -1284,6 +1285,29 @@ def apply_nadir_transfer(rrs, theta_s, H, A0, B, downwelling: bool):
     if downwelling:
         A = A0 * _downwelling_ratio_np(np.asarray(theta_s)[None, :, None], H)
     return A * rrs / (1.0 - B * rrs)
+
+
+def invert_nadir_transfer(Rrs, theta_s, H, A0, B, downwelling: bool):
+    """``rrs = Rrs / (A + B Rrs)``: :func:`apply_nadir_transfer` inverted.
+
+    For models defined in ``Rrs`` (O25) scored in ``rrs`` (M9 task 2).
+
+    Parameters
+    ----------
+    Rrs : numpy.ndarray
+        ``(n, S, W)``.
+    theta_s, H, A0, B, downwelling
+        As :func:`apply_nadir_transfer`.
+
+    Returns
+    -------
+    numpy.ndarray
+        ``(n, S, W)`` ``rrs``.
+    """
+    A = A0
+    if downwelling:
+        A = A0 * _downwelling_ratio_np(np.asarray(theta_s)[None, :, None], H)
+    return Rrs / (A + B * Rrs)
 
 
 def nadir_transfers(fits: dict) -> dict:
