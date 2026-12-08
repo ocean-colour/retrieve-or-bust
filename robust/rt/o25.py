@@ -24,6 +24,12 @@ What is here, all moved verbatim from ``baselines`` (M4, M8 tasks 5-6):
   at run time from the GPL-3.0 checkout at ``$O25_DIR`` and never copied in
   (``rt_fit_pb24.md`` Q17 (a)).
 
+**"O25 (PB24_nadir)"** (M9 task 5; ``rt_fit_o25_nadir.md`` Q27-Q32):
+:func:`Rrs_o25_nadir` / :func:`rrs_o25_nadir`, the form fitted at nadir on
+PB24 by relative least squares with each G a cubic in ``cos θs_w``
+(:data:`O25_PB24_NADIR_LEGENDRE`, our coefficients, with provenance and the
+training digest). Smooth and differentiable in the IOPs and ``θs``.
+
 **Elastic only.** PB24 and L23 are fitted Raman-free here; inelastic
 corrections are applied separately (``rt_fit_pb24.md`` Q43).
 """
@@ -32,6 +38,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -64,6 +71,18 @@ __all__ = [  # noqa: RUF022  - grouped by role
     "o25_objective_weights",
     "fit_o25_weighted",
     "Rrs_o25_nodes",
+    # M9: the shipped nadir model
+    "O25_PB24_NADIR_NAME",
+    "O25_PB24_NADIR_LEGENDRE",
+    "O25_PB24_NADIR_MU_RANGE",
+    "O25_PB24_NADIR_THETA_S_MAX",
+    "O25_PB24_NADIR_THETA_V_TOL",
+    "O25_PB24_NADIR_N_TRAINING",
+    "O25_PB24_NADIR_TRAINING_DIGEST",
+    "O25_PB24_NADIR_PROVENANCE",
+    "o25_pb24_nadir_coefficients",
+    "Rrs_o25_nadir",
+    "rrs_o25_nadir",
 ]
 
 
@@ -920,3 +939,286 @@ def Rrs_o25_nodes(G, w_bw, w_bp) -> np.ndarray:
     G = np.asarray(G, dtype=np.float64)
     Gw0, Gw1, Gp0, Gp1 = (G[..., i] for i in range(4))
     return (Gw0 + Gw1 * w_bw) * w_bw + (Gp0 + Gp1 * w_bp) * w_bp
+
+
+# ------------------------------------- "O25 (PB24_nadir)" (M9 task 5) --------
+#: str: The model's name in every table.
+O25_PB24_NADIR_NAME = "O25 (PB24_nadir)"
+
+#: **"O25 (PB24_nadir)": the shipped coefficients** (M9 task 5;
+#: ``rt_fit_o25_nadir.md`` Q27-Q29). Rows ``Gw0, Gw1, Gp0, Gp1``; columns the
+#: Legendre coefficients of ``P_0 … P_3`` in
+#: ``t = (2µ − µ_lo − µ_hi)/(µ_hi − µ_lo)``, ``µ = cos θs_w``,
+#: ``θs_w = asin(sin θs / n)`` (:data:`O25_PB24_NADIR_MU_RANGE`).
+#:
+#: Fitted by ``design/py/fit_o25_nadir.py`` (``--check`` recomputes them byte
+#: for byte; ``design/o25_nadir/pb24_nadir_coefficients.json`` is the source
+#: and a test checks these equal it): PB24 nadir (θv = 0), the realisation
+#: split's 4,000 training realisations (:data:`O25_PB24_NADIR_TRAINING_DIGEST`),
+#: all 451 bands 350-800 nm, the files' own bb_w; objective P2 (relative least
+#: squares, ``w = 1/Rrs²``); fitted jointly to the window suns 0-70°
+#: (1,804,000 points each) with the θs = 0 G's constrained to equal their
+#: per-node fit exactly; closed form (per-sun 4 × 4 QR factors, then one
+#: least-squares solve; no optimiser); 2026-12-07.
+#:
+#: These are **our** coefficients for the published form (Pitarch et al.
+#: 2025, *Remote Sens. Environ.* **329**, 114920, Eqs. 3-4), not the
+#: published LUTs; nothing from the GPL-3.0 checkout is in them (Q13).
+O25_PB24_NADIR_LEGENDRE = (
+    (
+        0.05512492190327162,
+        0.004878717941265053,
+        -0.0012815247459850663,
+        0.0006453289798041602,
+    ),
+    (
+        0.023980713269042823,
+        -0.00970944576116832,
+        0.0007471998446765284,
+        -0.0010408675098260022,
+    ),
+    (
+        0.040802684434963064,
+        -0.0003667898597007526,
+        -0.0007856559789112469,
+        0.00045177254886928815,
+    ),
+    (
+        0.12659378565011406,
+        -0.0048569017125049095,
+        -0.005757217960957402,
+        0.001381294228947734,
+    ),
+)
+
+#: tuple: ``(µ_lo, µ_hi)``, ``cos θs_w`` at θs = 70° and 0°: the interval
+#: ``t`` maps to ``[−1, 1]``.
+O25_PB24_NADIR_MU_RANGE = (0.7129025141463304, 1.0)
+
+#: float: The largest solar zenith (degrees) of the fit. Beyond it the cubic
+#: is extrapolated (held out, P2: +0.96 pp at 80°, +1.62 pp at 87.75° against
+#: the node table; ``design/o25_nadir/ceilings_report.md``) and a concrete
+#: ``theta_s`` warns.
+O25_PB24_NADIR_THETA_S_MAX = 70.0
+
+#: float: Above-water view zenith (degrees) beyond which a concrete
+#: ``theta_v`` warns: the model is fitted at nadir only (as
+#: :data:`robust.rt.ztt.NADIR_TOL_DEG`).
+O25_PB24_NADIR_THETA_V_TOL = 0.5
+
+#: The leak guard: the number and the digest
+#: (:func:`robust.rt.conventions.realisation_digest`) of the realisation ids
+#: the coefficients were fitted on. A test checks they are the realisation
+#: split's training ids.
+O25_PB24_NADIR_N_TRAINING = 4000
+O25_PB24_NADIR_TRAINING_DIGEST = (
+    "3dd4bcb017fcded0f23f7a899cf091b6fd64e74736f77261d1eec92ca541219c"
+)
+
+#: str: Provenance of :data:`O25_PB24_NADIR_LEGENDRE`, as one line.
+O25_PB24_NADIR_PROVENANCE = (
+    "PB24 hyp cache pb24_v1, nadir, 451 bands; realisation-split training "
+    "side of design/ztt_pb24/splits.json (4000 realisations); window suns "
+    "0-70; objective P2 (w = 1/Rrs^2); cubic Legendre in cos(theta_s_w), "
+    "theta_s = 0 exact; design/py/fit_o25_nadir.py; 2026-12-07"
+)
+
+
+def _legendre_series(coeffs, t):
+    """``Σ_k c_k P_k(t)`` by the three-term recurrence, jnp (smooth in ``t``)."""
+    p_prev, p = jnp.ones_like(t), t
+    total = coeffs[0] * p_prev
+    if len(coeffs) > 1:
+        total = total + coeffs[1] * p
+    for k in range(1, len(coeffs) - 1):
+        p_prev, p = p, ((2 * k + 1) * t * p - k * p_prev) / (k + 1)
+        total = total + coeffs[k + 1] * p
+    return total
+
+
+def o25_pb24_nadir_coefficients(
+    theta_s,
+    coeffs=O25_PB24_NADIR_LEGENDRE,
+    mu_range=O25_PB24_NADIR_MU_RANGE,
+):
+    """The four G's of "O25 (PB24_nadir)" at a solar zenith.
+
+    Parameters
+    ----------
+    theta_s : Array
+        Above-water solar zenith, degrees; any shape.
+    coeffs : sequence, optional
+        ``(4, degree + 1)`` Legendre coefficients (rows Gw0, Gw1, Gp0, Gp1).
+    mu_range : tuple, optional
+        ``(µ_lo, µ_hi)`` of the ``t`` mapping.
+
+    Returns
+    -------
+    tuple of Array
+        ``(Gw0, Gw1, Gp0, Gp1)``, each of ``theta_s``'s shape.
+
+    Notes
+    -----
+    ``µ = cos θs_w = sqrt(1 − sin²θs / n²)``, so the G's are smooth (no table
+    nodes, no kinks) and differentiable in ``θs`` everywhere in [0°, 90°],
+    including θs = 0, where ``dµ/dθs = 0``.
+    """
+    theta = jnp.radians(jnp.asarray(theta_s))
+    n = conventions.REFRACTIVE_INDEX
+    mu = jnp.sqrt(1.0 - (jnp.sin(theta) / n) ** 2)
+    lo, hi = mu_range
+    t = (2.0 * mu - (lo + hi)) / (hi - lo)
+    return tuple(_legendre_series(row, t) for row in coeffs)
+
+
+def _warn_outside_nadir_domain(geometry) -> None:
+    """:class:`~robust.rt.conventions.DomainWarning` when a *concrete*
+    ``theta_v`` exceeds :data:`O25_PB24_NADIR_THETA_V_TOL` or a concrete
+    ``theta_s`` exceeds :data:`O25_PB24_NADIR_THETA_S_MAX` (traced values
+    cannot be inspected and pass silently)."""
+    import jax
+
+    theta_v = geometry.theta_v
+    if not isinstance(theta_v, jax.core.Tracer):
+        worst = float(np.max(np.abs(np.asarray(theta_v)))) if np.size(theta_v) else 0
+        if worst > O25_PB24_NADIR_THETA_V_TOL:
+            warnings.warn(
+                f"{O25_PB24_NADIR_NAME} is fitted at nadir only; geometry.theta_v "
+                f"reaches {worst:g}° (tolerance {O25_PB24_NADIR_THETA_V_TOL:g}°). "
+                "Off-nadir it is uncalibrated: the view angle is ignored.",
+                conventions.DomainWarning,
+                stacklevel=3,
+            )
+    theta_s = geometry.theta_s
+    if not isinstance(theta_s, jax.core.Tracer):
+        worst = float(np.max(np.asarray(theta_s))) if np.size(theta_s) else 0
+        if worst > O25_PB24_NADIR_THETA_S_MAX:
+            warnings.warn(
+                f"{O25_PB24_NADIR_NAME} is fitted for θs ≤ "
+                f"{O25_PB24_NADIR_THETA_S_MAX:g}°; geometry.theta_s reaches "
+                f"{worst:g}°. Beyond it the cubic in cos θs_w is extrapolated "
+                "(+1 to +1.6 pp median error at 80-88° on PB24).",
+                conventions.DomainWarning,
+                stacklevel=3,
+            )
+
+
+def Rrs_o25_nadir(
+    iops,
+    phase_params=None,
+    geometry=None,
+    wave: Float[Array, " wave"] | None = None,
+    *,
+    coeffs=O25_PB24_NADIR_LEGENDRE,
+) -> Float[Array, "*batch wave"]:
+    """Above-water reflectance from "O25 (PB24_nadir)".
+
+    ``Rrs = (Gw0 + Gw1 ω_w) ω_w + (Gp0 + Gp1 ω_p) ω_p``, with
+    ``ω_w = bb_w/(a+bb)``, ``ω_p = bb_p/(a+bb)`` (Pitarch et al. 2025,
+    Eqs. 3-4) and each G a cubic in ``cos θs_w``
+    (:func:`o25_pb24_nadir_coefficients`, :data:`O25_PB24_NADIR_LEGENDRE`).
+
+    The published form with two changes, both chosen in M9
+    (``rt_fit_o25_nadir.md``): the coefficients are fitted at nadir by
+    relative least squares on all 451 PB24 bands (not unweighted on OLCI's
+    12), and they are smooth in θs (a cubic, not a table). Held out on PB24
+    (nadir, suns 0-70°, all bands) the per-sun table it replaces reads
+    1.16% median in ``Rrs``; task 6 scores this model.
+
+    **Elastic only.** Fitted on Raman-free PB24; inelastic corrections are
+    applied separately (``rt_fit_pb24.md`` Q43, ``rt_fit_o25_nadir.md`` Q14).
+
+    Parameters
+    ----------
+    iops : robust.rt.types.IOPs
+        ``a``, ``bb_w`` and ``bb_p``, ``(..., n_wave)``. The model was fitted
+        with PB24's own ``bb_w``; evaluating it with
+        :func:`robust.rt.conventions.bb_w` costs +0.01 pp in the median with
+        ``mode="extrapolate"`` and +0.09 pp (q90 3.77 → 4.47%) with the
+        default ``mode="clamp"``, whose table stops at 750 nm. Use
+        ``mode="extrapolate"`` when bands beyond 750 nm are evaluated
+        (``rt_fit_o25_nadir.md`` Q32).
+    phase_params : optional
+        **Accepted and ignored**: the form has no phase-function input
+        (Q5 (a), Q17 (b)).
+    geometry : robust.rt.types.Geometry
+        ``theta_s`` (above-water, degrees) is used; ``theta_v`` and ``dphi``
+        are ignored. A concrete ``theta_v`` above
+        :data:`O25_PB24_NADIR_THETA_V_TOL` or ``theta_s`` above
+        :data:`O25_PB24_NADIR_THETA_S_MAX` raises a
+        :class:`~robust.rt.conventions.DomainWarning` (the value is still
+        returned).
+    wave : Array, optional
+        **Accepted and ignored**: the G's are wavelength-independent (Q4 (a)).
+    coeffs : sequence, optional
+        Legendre coefficients, as :data:`O25_PB24_NADIR_LEGENDRE`.
+
+    Returns
+    -------
+    Array
+        ``Rrs``, sr^-1, shape ``(..., n_wave)``.
+
+    Raises
+    ------
+    ValueError
+        If ``geometry`` is ``None``: the coefficients depend on the sun.
+
+    Notes
+    -----
+    Smooth and differentiable in ``a``, ``bb_w``, ``bb_p`` and ``theta_s``;
+    ``jit``-safe (the domain check is skipped for traced angles).
+    """
+    if geometry is None:
+        raise ValueError(
+            f"{O25_PB24_NADIR_NAME} needs a geometry: its coefficients depend "
+            "on the solar zenith."
+        )
+    _warn_outside_nadir_domain(geometry)
+    denom = iops.a + iops.bb_w + iops.bb_p
+    w_bw = iops.bb_w / denom
+    w_bp = iops.bb_p / denom
+    Gw0, Gw1, Gp0, Gp1 = (
+        g[..., None] for g in o25_pb24_nadir_coefficients(geometry.theta_s, coeffs)
+    )
+    return (Gw0 + Gw1 * w_bw) * w_bw + (Gp0 + Gp1 * w_bp) * w_bp
+
+
+def rrs_o25_nadir(
+    iops,
+    phase_params=None,
+    geometry=None,
+    wave: Float[Array, " wave"] | None = None,
+    *,
+    coeffs=O25_PB24_NADIR_LEGENDRE,
+    transfer=None,
+) -> Float[Array, "*batch wave"]:
+    """Subsurface reflectance from "O25 (PB24_nadir)": :func:`Rrs_o25_nadir`
+    through the surface transfer.
+
+    Parameters
+    ----------
+    iops, phase_params, geometry, wave, coeffs
+        As :func:`Rrs_o25_nadir`.
+    transfer : robust.rt.conventions.TransferLike, optional
+        ``None`` (the default) is the shipped downwelling Fresnel transfer,
+        :func:`robust.rt.conventions.default_fresnel_transfer`
+        (``downwelling=True``; :data:`~robust.rt.conventions.FRESNEL_TD_A0`,
+        :data:`~robust.rt.conventions.FRESNEL_TD_B`), the one M8 and M9 score
+        nadir ``rrs`` with. It uses ``geometry.diffuse_fraction`` when set
+        and the direct beam alone when not.
+
+    Returns
+    -------
+    Array
+        ``rrs``, sr^-1, shape ``(..., n_wave)``.
+
+    Notes
+    -----
+    The model is defined and fitted in ``Rrs`` (Q2); this conversion adds the
+    transfer's own error (on PB24 at nadir the per-sun table goes from 1.16%
+    in ``Rrs`` to 1.68% in ``rrs``).
+    """
+    Rrs = Rrs_o25_nadir(iops, phase_params, geometry, wave, coeffs=coeffs)
+    if transfer is None:
+        transfer = conventions.default_fresnel_transfer(downwelling=True)
+    return conventions.Rrs_to_rrs(Rrs, geometry=geometry, transfer=transfer)

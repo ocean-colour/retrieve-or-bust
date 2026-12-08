@@ -252,7 +252,9 @@ o25 -- the O25 forward model
 
 O25 (Pitarch et al. 2025): the four-coefficient form, its L23 refit, the
 per-node fitter and the published-LUT reader. Moved from ``baselines`` in M9
-task 1.
+task 1. Since M9 task 5 it also ships "O25 (PB24_nadir)"
+(``Rrs_o25_nadir`` / ``rrs_o25_nadir``): the form fitted at nadir on PB24,
+each G a cubic in ``cos θs_w``.
 
 .. automodule:: robust.rt.o25
    :members:

@@ -1097,6 +1097,56 @@ Recommendation: **(a)**.
   10⁻³, printed 1.11 in the Weighting scheme table and 1.10 by the script)
   stays recorded as a miss. The table above it in this doc is not edited.*
 
+**Q33. Q12 (b): does "O25 (PB24_nadir)" become a backbone `forward` can
+select?** *(Claude Opus 5.5, 2026-12-07, after task 6; the gate passed.)*
+Held out on PB24 (nadir, suns 0–70°, all 451 bands;
+`design/o25_nadir/acceptance_metrics.md`) against the current backbone:
+
+| | O25 (PB24_nadir) | ZTT (PB24_nadir), `forward`'s backbone |
+|---|---|---|
+| `Rrs` median / q90 | **1.16 / 3.78** | 4.91 / 23.06 |
+| `rrs` median / q90 | **1.71 / 4.01** | 4.36 / 21.23 |
+| θs = 0 (`Rrs`) | 1.16 | 4.42 |
+| 80° / 87.75° (`Rrs`, extrapolated) | 3.80 / 4.89 | 5.81 / 11.18 |
+| bb/a > 0.59 (4.6% of points) | 3.40 / 4.48 | 79.6 / 1622 (outside its domain) |
+| L23 held out (`Rrs` rRMS) | **1.44** (0.86 / 1.12 / 2.06) | 2.90 (L23 variant, `rrs`) |
+| numbers | 16 + the transfer | the 8a terms + TT's Ψ, f_L, floor |
+| geometry | nadir only (θv warns) | every geometry (the nadir variant warns off-nadir) |
+| inputs | a, bb_w, bb_p, θs | also B_p / the FF pair, H, λ |
+
+- **What the numbers say.** At nadir it is better than ZTT everywhere
+  measured: 3–4× in the median, 5× in q90, on L23, and in the bright water
+  outside ZTT's domain. It needs no phase-function input, which BING does
+  not supply (Q6).
+- **What it cannot do.** It has no view-angle or azimuth dependence, and
+  no phase-function, sky or wavelength input. ZTT remains the only
+  backbone for off-nadir geometry and for studies of those inputs.
+- **`forward` today** has three modes (`"ztt"`, `"emulator"`,
+  `"hybrid"`), all on `rrs_ZTT`; the shipped emulator was trained against
+  ZTT's `"tt2017"` variant. Its signature and `MODES` are frozen
+  (record §8.0). Adding a value to `MODES` is permitted, but only as a
+  deliberate edit of the pin; changing what an existing mode does is
+  forbidden.
+
+Options:
+- (a) **Stand-alone.** Callers use `robust.rt.o25.Rrs_o25_nadir` /
+  `rrs_o25_nadir` directly; `forward` does not change.
+- (b) **Selectable, opt-in.** A new analytic mode, e.g.
+  `forward(..., mode="o25_nadir")` (and `rrs_forward`), returning
+  `Rrs_o25_nadir` / `rrs_o25_nadir`. No emulator. Every existing mode,
+  default and pinned number unchanged. One edit of the frozen `MODES`
+  pin.
+- (c) **(b), and the hybrid's backbone next.** As (b) now. Task 7's
+  hand-off makes the emulator retrain against O25 (PB24_nadir) the next
+  milestone's first item. Only after that retrain is measured is the
+  default reconsidered.
+
+Recommendation: **(c)**. Build (b) as a short step before task 7 closes
+M9; it needs no new fit. Keep ZTT as the default until a retrained hybrid
+is measured: a backbone change moves every number `forward` gives.
+
+**JXP:**
+
 ## Logs
 
 ### 2026-12-05 — Plan prompt 1: Q&A/Init read, the weighting summary, Q17–Q21 (Claude Fable 5.2)
@@ -1464,4 +1514,122 @@ Recommendation: **(a)**.
   `DomainWarning`: Q21 and task 5 already say so). The P2c probe cell of
   task 2 (a recorded miss; nothing to decide).
 - **Open:** Q27–Q32. Task 5 waits for them.
+- No git command that changes state was run.
+
+### 2026-12-07 — Task 5: "O25 (PB24_nadir)" fitted and shipped (Claude Opus 5.5)
+
+- **Read first:** JXP's answers to Q27–Q32. Every recommendation was
+  taken: P2 ships; a cubic in cos θs_w; θs = 0 exact; the task-6 gate with
+  L23 below 2.90% pooled **and** at each of 0°/30°/60°; the
+  four-coefficient form (Q4 and Q5 stay closed; the cubic terms go to task
+  7's hand-off); no water-model default changed.
+- **No pinned number moved.** The package only gained names; nothing
+  existing changed. Record §7d.5 written; the module index and `api.rst`
+  updated.
+- **Built.**
+  - `design/py/fit_o25_nadir.py` (`--check`; 5 s, one process), writing
+    `design/o25_nadir/pb24_nadir_{coefficients.json, probes.json, fit.md}`.
+    It is task 3's fit at the chosen settings (P2, 1,804,000 training
+    points per window sun, all 451 bands, the files' bb_w).
+  - `robust/rt/o25.py`: `O25_PB24_NADIR_LEGENDRE` (16 numbers),
+    `O25_PB24_NADIR_MU_RANGE`, `_THETA_S_MAX` (70°), `_THETA_V_TOL`
+    (0.5°), the leak guard (`_N_TRAINING`, `_TRAINING_DIGEST`),
+    `_PROVENANCE`; `o25_pb24_nadir_coefficients`, `Rrs_o25_nadir`,
+    `rrs_o25_nadir`.
+    - Smooth in θs: µ = sqrt(1 − sin²θs/n²) and a Legendre recurrence in
+      jnp.
+    - `phase_params` and `wave` are accepted and ignored.
+    - `rrs` uses the shipped downwelling Fresnel transfer by default (the
+      one task 2's `rrs` scores use).
+    - A concrete θv > 0.5° or θs > 70° raises a `DomainWarning`.
+    - The docstring states: elastic only, our coefficients for the
+      published form, and the bb_w cost of each `conventions.bb_w` mode.
+    - Not wired into `forward`: Q12 (b) waits for task 6.
+  - Tests: `robust/tests/test_o25_pb24_nadir.py` (25 cases).
+- **Predictions, stated plainly.**
+  - The coefficients equal task 3's (P2, 3, exact) row to its printed
+    digits: **as predicted** (1.9e-13 relative).
+  - The θs = 0 G's equal the node fit: **as predicted** (2.8e-17).
+- **Gate: passed.**
+  - The 30 probes (three per node sun, 80° and 87.75° included)
+    re-evaluate through the package without the data to 1e-12 in G,
+    `Rrs` and `rrs`. Measured: 6e-16.
+  - The constants equal the committed JSON exactly. The digest is the
+    realisation split's training side and nothing else.
+  - float64 `jax.grad` in a, bb_w, bb_p and θs agrees with central
+    differences (rtol 1e-6) at the ten node suns and at 5°, 35° and 65°.
+    θs = 0 is a stationary point, and the slopes do not jump at the nodes.
+  - Nothing existing moved a bit:
+    - `fit_o25_nadir`, `run_o25_nadir`, `ceilings_o25_nadir` and
+      `fit_ztt_pb24_nadir` `--check` identical;
+    - `reproduce_o25 --check` byte-identical;
+    - suite 992 passed / 5 skipped with the data, 908 passed / 89 skipped without
+      `$OS_COLOR`, `$PAB_DATA_DIR` or the O25 checkout;
+    - ruff check and format clean.
+- **Two test tolerances were set by measurement, not by the model.**
+  - The no-kink test compares one-sided slopes ±1e-7° apart (atol 1e-10).
+    At ±1e-4° the curvature alone exceeded rtol 1e-5.
+  - My first transfer test broadcast the suns wrongly; the model was
+    right.
+- **Next:** task 6 (Opus), the acceptance gate: the shipped model scored as
+  task 2 scored the node tables.
+- No git command that changes state was run.
+
+### 2026-12-07 — Task 6: the acceptance gate, passed (Claude Opus 5.5)
+
+- **Read first:** no new answers since task 5.
+- **No pinned number moved; no package code changed.** Task 2's committed
+  files are untouched: the new script imports `run_o25_nadir.py`'s
+  scoring, breakdown and L23 functions instead of editing that script.
+  Record §7d.6 written; the module index updated.
+- **Built.**
+  - `design/py/accept_o25_nadir.py` (`--check`; 25 s, one process),
+    writing `design/o25_nadir/acceptance_{metrics.json, metrics.md,
+    breakdowns.csv, per_band.csv, fig_per_sun.png}`.
+  - The shipped model is evaluated **through the package**
+    (`Rrs_o25_nadir`, `rrs_o25_nadir`) in float64.
+  - Beside it: the P2 node table (refit, reproducing task 2's committed
+    window and per-sun scores exactly), O25 as published, ZTT
+    (PB24_nadir).
+  - Three tests in `test_o25_pb24_nadir.py`: the script end to end on the
+    miniature with `--check`; the float64 guard; the committed gate.
+- **The gate (Q30 (a)): PASS on every clause.** Held out, nadir, suns
+  0–70°, all 451 bands, `Rrs`:
+  - window median 1.165% (node table 1.163; bar 1.21% and node + 0.05);
+  - θs = 0 median 1.163% (node table 1.163);
+  - q90 3.78% (bar 4%);
+  - no non-physical value at any sun;
+  - L23 rRMS 1.44% pooled; 0.86 / 1.12 / 2.06% at 0° / 30° / 60°
+    (bar 2.90% each).
+- **Reported, not gated.**
+  - `rrs` 1.71 / 4.01% (node table 1.68 / 4.01; ZTT 4.36 / 21.23).
+  - 80° and 87.75°: 3.80 and 4.89% (node table 2.88 and 3.21; ZTT 5.81
+    and 11.18).
+  - B_p-band split: 0.97% (node table 0.96%).
+  - Every `Rrs` breakdown is within 0.061 pp of the node table's.
+  - PACE noise units: median 0.113 σ, 80.8% within 1 σ.
+- **Predictions, stated plainly: all held.**
+  - Window 1.165 / q90 3.78, θs = 0 1.163: **as predicted**.
+  - L23 within 0.05 pp of the node table (1.44 vs 1.45; 2.06 vs 2.07 at
+    60°): **as predicted**.
+  - `rrs` within 0.05 pp (+0.03): **as predicted**.
+  - Extrapolation +0.92 / +1.68 pp at 80° / 87.75° (predicted about
+    +0.96 / +1.62): **as predicted**.
+  - B_p-band split +0.01 pp: **as predicted**.
+- **Found while testing: the script must run in float64.** Under pytest,
+  JAX had started in float32. The package model then moved `rrs` by 3e-7,
+  enough to break `--check`. The committed run was float64 throughout (the
+  script sets `JAX_ENABLE_X64` before JAX loads). `run()` now refuses
+  float32, and a test checks it does.
+- **Gate checks.**
+  - `--check` identical for `accept_o25_nadir`, `fit_o25_nadir`,
+    `run_o25_nadir`, `ceilings_o25_nadir` and `fit_ztt_pb24_nadir`;
+    `reproduce_o25` byte-identical.
+  - Suite: 995 passed / 5 skipped with the data; 911 passed / 89 skipped
+    without `$OS_COLOR`, `$PAB_DATA_DIR` or the O25 checkout.
+  - ruff check and format clean.
+- **Open: Q33** (Q12 (b), in Q&A/Design), put to JXP with the numbers:
+  whether `forward` can select it. Recommendation (c): an opt-in analytic
+  mode now (no default changed), and the emulator retrain against it as
+  the next milestone's first item. No default changed.
 - No git command that changes state was run.

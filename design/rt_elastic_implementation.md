@@ -3931,8 +3931,8 @@ tasks and questions Q1–Q16. M9's record will be §7d.
 
 ## 7d. M9 — the O25 form at nadir
 
-*Status: in progress (tasks 1–4 of 7 done, 2026-12-07; §7d.1–§7d.4). Decisions Q1–Q26,
-the open design questions Q27–Q32 and the tasks are in
+*Status: in progress (tasks 1–6 of 7 done, 2026-12-07; §7d.1–§7d.6). Decisions Q1–Q32,
+the open question Q33 (Q12 (b)) and the tasks are in
 [`claude_prompts/RT/rt_fit_o25_nadir.md`](../claude_prompts/RT/rt_fit_o25_nadir.md).*
 
 M9 takes the O25 form (Pitarch et al. 2025), refit per node already the best
@@ -4176,6 +4176,89 @@ here.
 - Above 70° the polynomial is extrapolated with a `DomainWarning` (Q21);
   not asked again.
 
+### 7d.5 Task 5 as built — "O25 (PB24_nadir)" fitted and shipped
+
+2026-12-07 (Opus 5.5). JXP took every task 4 recommendation: P2 (Q27 (a)),
+a cubic (Q28 (a)), θs = 0 exact (Q29 (d)), the gate with L23 pooled and per
+sun (Q30 (a)), the four-coefficient form (Q31 (a)), no water-model default
+changed (Q32 (a)). **No pinned number moved**; the package only gained names.
+
+- **The fit.** `design/py/fit_o25_nadir.py` (`--check`; 5 s, one process)
+  is task 3's fit (`ceilings_o25_nadir.sun_factors`, `fit_poly`) at those
+  choices: per-sun 4 × 4 QR factors of the P2-weighted node problems on the
+  4,000 training realisations (1,804,000 points per sun, all 451 bands, the
+  files' bb_w), the Legendre series in t fitted jointly to the window suns,
+  the θs = 0 G's held to the node fit by the null-space method. It writes
+  `design/o25_nadir/pb24_nadir_{coefficients.json, probes.json, fit.md}`.
+  Predictions, both met: the 16 coefficients equal task 3's (P2, 3, exact)
+  row to 1.9e-13 (relative; the CSV prints 13 digits), and |G_poly(0) −
+  G_node(0)| = 2.8e-17.
+- **The model** (`robust/rt/o25.py`): `O25_PB24_NADIR_LEGENDRE` (4 × 4),
+  `O25_PB24_NADIR_MU_RANGE` (cos θs_w at 70° and 0°),
+  `O25_PB24_NADIR_THETA_S_MAX` (70°), `O25_PB24_NADIR_THETA_V_TOL` (0.5°),
+  the leak guard (`O25_PB24_NADIR_N_TRAINING`, `_TRAINING_DIGEST`) and
+  `_PROVENANCE`; `o25_pb24_nadir_coefficients(theta_s)` (µ =
+  sqrt(1 − sin²θs/n²), the Legendre recurrence in jnp: smooth at every
+  node, dµ/dθs = 0 at θs = 0); `Rrs_o25_nadir` and `rrs_o25_nadir` with the
+  forward signature `(iops, phase_params, geometry, wave)`, `phase_params`
+  and `wave` ignored. `rrs` goes through the shipped downwelling Fresnel
+  transfer by default (`FRESNEL_TD_A0/B`, using `geometry.diffuse_fraction`
+  when set), the transfer task 2's `rrs` scores use. A concrete θv > 0.5°
+  or θs > 70° raises `DomainWarning`; traced values pass. The docstring
+  states elastic only (Q14), the bb_w cost of each `conventions.bb_w` mode
+  (Q32), and that these are our coefficients for the published form (Q13).
+  Not wired into `forward` (Q12 (b) waits for task 6).
+- **Tests** (`robust/tests/test_o25_pb24_nadir.py`, 25 cases): the
+  constants equal the JSON exactly; the digest is the realisation split's
+  training side; the 30 probes (three per node sun, 80° and 87.75°
+  included) re-evaluate through the package without the data to 1e-12 in
+  G, `Rrs` and `rrs` (measured 6e-16); the θs = 0 G's equal the node fit to
+  1e-15; float64 `jax.grad` in a, bb_w, bb_p and θs against central
+  differences at the ten node suns and three between (rtol 1e-6; θs = 0 a
+  stationary point); no slope jump at the nodes; the transfer equals the
+  NumPy nadir transfer; the domain warnings; the script end to end on the
+  miniature with `--check`.
+
+### 7d.6 Task 6 as built — the acceptance gate: **passed**
+
+2026-12-07 (Opus 5.5). `design/py/accept_o25_nadir.py` (`--check`; 25 s,
+one process) scores the shipped model **through the package**
+(`Rrs_o25_nadir` / `rrs_o25_nadir`, float64; the script refuses to run in
+float32) with `run_o25_nadir.py`'s own scoring, breakdown and L23
+functions, imported, so task 2's committed files did not change. Beside it:
+the P2 node table, refit here (it reproduces task 2's committed window and
+per-sun scores exactly), O25 as published and ZTT (PB24_nadir). It writes
+`design/o25_nadir/acceptance_{metrics.json, metrics.md, breakdowns.csv,
+per_band.csv, fig_per_sun.png}`.
+
+**The gate (Q30 (a)), held out, realisation split, nadir, suns 0–70°, all
+451 bands, `Rrs`: PASS on every clause.**
+
+| clause | O25 (PB24_nadir) | bar |
+|---|---|---|
+| window median | 1.165% (node table 1.163) | ≤ 1.21%, ≤ node + 0.05 pp |
+| θs = 0 median | 1.163% (node table 1.163) | ≤ 1.21%, ≤ node + 0.05 pp |
+| q90 | 3.78% | ≤ 4% |
+| non-physical values | 0 at every sun | none |
+| L23 rRMS, pooled; 0° / 30° / 60° | 1.44; 0.86 / 1.12 / 2.06% | < 2.90% each |
+
+Reported, not gated:
+- `rrs` 1.71 / 4.01% (node table 1.68 / 4.01). The package transfer equals
+  task 2's NumPy transfer exactly.
+- 80° and 87.75°: 3.80 and 4.89%, against the node table's 2.88 and 3.21%
+  (the extrapolation measured in task 3).
+- B_p-band split, each form refit on its own training side: 0.97% (node
+  table 0.96%).
+- Every `Rrs` breakdown is within 0.061 pp of the node table's. The
+  largest gaps are η_bb > 0.9 (+0.061) and 500–550 nm (+0.060).
+- PACE noise units: median 0.113 σ, 80.8% within 1 σ.
+
+Every prediction written before the run held. Q12 (b), whether `forward`
+can select it, is put to JXP as **Q33** with the numbers; nothing in
+`forward` changed. Tests: three more in `test_o25_pb24_nadir.py` (the
+script end to end on the miniature with `--check`; the float64 guard; the
+committed gate).
+
 ## 8. Cross-cutting conventions (as implemented)
 
 ### 8.0 The frozen `forward` API (M5 task 15)
@@ -4327,7 +4410,9 @@ robust/
     baselines.py       ✅ M2  standard Gordon (PR05: see §6.4); O25 moved out in M9
     o25.py             ✅ M4  O25 (moved from baselines in M9, §7d.1): the L23
                              refit, O25Table, fit_o25_table(rrs_max=),
-                             o25_published_table (§7c.5)
+                             o25_published_table (§7c.5); M9 task 5:
+                             "O25 (PB24_nadir)", Rrs_o25_nadir /
+                             rrs_o25_nadir, O25_PB24_NADIR_* (§7d.5)
     files/
       emulator_l23.npz ✅ M3  trained MLP(16,16) weights (6.5 kB, committed)
       diffuse_fraction_pb24.npz ✅ M8 PB24's H(θs′, λ), 10 × 451 (17 kB; §7c.8)
@@ -4360,6 +4445,7 @@ robust/
     test_o25.py        ✅ M9 the O25 half of test_baselines.py, moved (§7d.1)
     test_pb24_nadir.py ✅ M9 the nadir batch, scoring and transfer (§7d.1)
     test_o25_nadir.py  ✅ M9 the objectives, run_o25_nadir.py end to end (§7d.2)
+    test_o25_pb24_nadir.py ✅ M9 28 tests — "O25 (PB24_nadir)": constants, probes, gradients (§7d.5); the gate (§7d.6)
 
 design/py/
   train_emulator.py          ✅ M3 real training run (~60 s; --dry-run, --out)
@@ -4380,6 +4466,8 @@ design/py/
   reproduce_o25.py           ✅ M8 O25 paper-recipe refit vs published LUT + published score; --check
   run_o25_nadir.py           ✅ M9 task 2 O25 node tables at nadir under eight objectives → o25_nadir/baseline_*; --check
   ceilings_o25_nadir.py      ✅ M9 task 3 ceilings, bb_w cost, the θs polynomial → o25_nadir/ceilings_*, poly_*; --check
+  fit_o25_nadir.py           ✅ M9 task 5 fit "O25 (PB24_nadir)" → o25_nadir/pb24_nadir_*; --check
+  accept_o25_nadir.py        ✅ M9 task 6 the acceptance gate (passed) → o25_nadir/acceptance_*; --check
 design/ztt_l23/              ✅ M7 coefficients, metrics, probes, ladder, figures
 design/validation/
   metrics.md                 ✅ M4 every model x split, per zenith, per B_p bin
