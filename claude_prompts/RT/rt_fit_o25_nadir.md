@@ -1145,7 +1145,7 @@ Recommendation: **(c)**. Build (b) as a short step before task 7 closes
 M9; it needs no new fit. Keep ZTT as the default until a retrained hybrid
 is measured: a backbone change moves every number `forward` gives.
 
-**JXP:**
+**JXP:** Go with (c).  
 
 ## Logs
 
