@@ -203,6 +203,15 @@ def fit_all(T, sigma) -> dict:
     return out
 
 
+def _commit_of(provenance: str) -> str | None:
+    """The checkout's commit hash from a published table's provenance string
+    (the local path is not recorded)."""
+    import re
+
+    m = re.search(r"@ ([0-9a-f]{7,40})", provenance)
+    return m.group(1) if m else None
+
+
 def published_nodes(theta_s):
     """The published LUT's θv = 0 column as ``G (S, 4)``, its azimuth spread
     and provenance; ``None`` without the checkout."""
@@ -477,9 +486,15 @@ def run(*, quick: bool, cache_dir=None, progress=True, with_l23=True):
             name: {"G": G, "n_points_per_sun": n} for name, (G, n) in fits.items()
         },
         "bp_band_split": {name: {"G": G} for name, (G, _) in bp_fits.items()} or None,
+        # The published G's are GPL-3.0 and are read at run time only; no value
+        # from the checkout is written (rt_fit_o25_nadir.md Q13; M8 Q17 (a)).
         "published_theta_v_0": None
         if pub is None
-        else {"G": pub[0], "azimuth_spread": pub[1], "provenance": pub[2]},
+        else {
+            "values": "not stored (GPL-3.0; read at run time from $O25_DIR)",
+            "checkout_commit": _commit_of(pub[2]),
+            "azimuth_spread": pub[1],
+        },
         "fit": {
             "quick": quick,
             "split": "realisation",
@@ -967,11 +982,12 @@ def report(nt, m, *, quick: bool) -> str:
         G = v["G"][0]
         add(f"| {name} | " + " | ".join(f"{g:.5f}" for g in G) + " |")
     if nt["published_theta_v_0"] is not None:
-        G = nt["published_theta_v_0"]["G"][0]
-        add(f"| {PUBLISHED} | " + " | ".join(f"{g:.5f}" for g in G) + " |")
         add(
-            f"\nThe published LUT's θv = 0 column is the same at every azimuth "
-            f"node to {nt['published_theta_v_0']['azimuth_spread']:.1e}.\n"
+            f"\nThe published LUT's θv = 0 column (read at run time from the "
+            f"checkout at commit `{nt['published_theta_v_0']['checkout_commit']}`; "
+            "its values are GPL-3.0 and are not reproduced here) is the same at "
+            f"every azimuth node to "
+            f"{nt['published_theta_v_0']['azimuth_spread']:.1e}.\n"
         )
     else:
         add("\nThe published LUT was not available (no O25 checkout).\n")

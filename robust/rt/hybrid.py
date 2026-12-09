@@ -2,8 +2,10 @@
 The public forward model — ``Rrs = Rrs_ZTT + ΔRrs`` (M3).
 
 One JAX function, differentiable end to end. The ``mode`` flag selects the analytic
-backbone alone, the learned correction alone, or the hybrid, so all three options
-compare on identical splits rather than on separately prepared data.
+backbone alone, the learned correction alone, or the hybrid, so the three options
+compare on identical splits rather than on separately prepared data. Since M9 a
+fourth, opt-in mode, ``"o25_nadir"``, selects the analytic nadir model
+"O25 (PB24_nadir)" (:mod:`robust.rt.o25`) on its own.
 
 This module owns the only signature the rest of the world should depend on. The
 inversion is out of scope (design §1), but it is the caller this interface is shaped
@@ -19,7 +21,8 @@ air-water interface (Lee 2002, ``A·rrs/(1 − B·rrs)``) is non-linear. Score i
 instrument would see.
 
 **Since M7 the backbone of ``mode="ztt"`` is not necessarily the hybrid's.**
-``mode="ztt"`` is ``rrs_ZTT``'s default, "ZTT (L23 µ∞)". The hybrid applies its
+``mode="ztt"`` is ``rrs_ZTT``'s default ("ZTT (PB24_nadir)" since M8 task 9c;
+"ZTT (L23 µ∞)" in M7). The hybrid applies its
 emulator to the backbone the emulator was trained on (``backbone_variant``), and
 the shipped weights record "tt2017". Until the emulator is retrained on "l23"
 (``claude_prompts/RT/rt_fit_ztt.md``, Q2b/Q18), ``rrs_forward(hybrid) −
@@ -57,6 +60,7 @@ from jaxtyping import Array, Float
 from . import cdom_fl as _cdom_fl
 from . import conventions
 from . import inelastic as _inelastic
+from . import o25 as _o25
 from . import ztt as _ztt
 
 __all__ = [  # noqa: RUF022  - grouped by role
@@ -67,8 +71,9 @@ __all__ = [  # noqa: RUF022  - grouped by role
     "DomainWarning",
 ]
 
-#: The three comparable configurations (design §4.5).
-MODES = ("ztt", "emulator", "hybrid")
+#: The three comparable configurations (design §4.5), and since M9 the opt-in
+#: analytic nadir model "O25 (PB24_nadir)" (``rt_fit_o25_nadir.md`` Q33 (c)).
+MODES = ("ztt", "emulator", "hybrid", "o25_nadir")
 
 #: Modes whose result depends on the learned emulator.
 _LEARNED_MODES = ("emulator", "hybrid")
@@ -208,6 +213,15 @@ def rrs_forward(
           backbone evaluated as the emulator's ``backbone_variant`` (``"tt2017"``
           for the shipped weights), so the correction is applied to the backbone
           it was learned against.
+        - ``'o25_nadir'`` (M9, ``rt_fit_o25_nadir.md`` Q33 (c)) -- "O25
+          (PB24_nadir)" alone, exactly :func:`robust.rt.o25.rrs_o25_nadir`:
+          the O25 form fitted at nadir on PB24 (1.16% median in ``Rrs``,
+          1.71% in ``rrs``, held out; record §7d.6). Analytic and opt-in;
+          takes no emulator (``emulator``, ``check_domain`` and
+          ``on_out_of_domain`` are ignored, as for ``'ztt'``); nadir only,
+          θs ≤ 70°, warning otherwise; elastic only (``inelastic`` must be
+          ``None``). Its ``rrs`` comes through the shipped downwelling
+          Fresnel transfer, not the nadir constants -- see :func:`forward`.
     inelastic : robust.rt.types.Inelastic, optional
         Configuration of the inelastic processes (Raman scattering, chlorophyll
         fluorescence — inelastic design §3). ``None`` (the default) is the
@@ -276,6 +290,9 @@ def rrs_forward(
             f"forward: on_out_of_domain must be one of {OUT_OF_DOMAIN_POLICIES}; "
             f"got {on_out_of_domain!r}"
         )
+    if mode == "o25_nadir":
+        _check_o25_elastic(inelastic)
+        return _o25.rrs_o25_nadir(iops, phase_params, geometry, wave)
     if inelastic is not None:
         if mode == "emulator":
             raise ValueError(
@@ -335,6 +352,18 @@ def rrs_forward(
     if mode == "emulator":
         return delta_rrs
     return _apply_inelastic(rrs_ztt + delta_rrs, iops, geometry, wave, inelastic, heads)
+
+
+def _check_o25_elastic(inelastic) -> None:
+    """``ValueError`` unless ``inelastic is None``: "O25 (PB24_nadir)" is
+    fitted on Raman-free PB24 and composes no inelastic term
+    (``rt_fit_o25_nadir.md`` Q14)."""
+    if inelastic is not None:
+        raise ValueError(
+            "forward: mode='o25_nadir' is elastic only (fitted on Raman-free "
+            "PB24); apply inelastic corrections separately, or use mode='ztt' "
+            "or mode='hybrid' with inelastic"
+        )
 
 
 def _apply_inelastic(rrs, iops, geometry, wave, inelastic, heads=None):
@@ -445,7 +474,22 @@ check_domain, on_out_of_domain
     The gradient is the point of this function, not a by-product: ``jax.grad`` of a
     scalar of it w.r.t. an :class:`~robust.rt.types.IOPs` returns an ``IOPs`` of
     per-field derivatives, which is the shape the future inversion wants.
+
+    **``mode='o25_nadir'`` returns the model's own ``Rrs``**,
+    :func:`robust.rt.o25.Rrs_o25_nadir`, bit for bit. O25 is defined and fitted
+    above the surface, so routing it through ``rrs`` and back with the nadir
+    constants would add a transfer error that is not the model's. For this
+    mode alone, ``forward`` and :func:`rrs_forward` are related by the shipped
+    downwelling Fresnel transfer, not by :func:`~robust.rt.conventions.rrs_to_Rrs`.
     """
+    if mode == "o25_nadir":
+        if on_out_of_domain not in OUT_OF_DOMAIN_POLICIES:
+            raise ValueError(
+                f"forward: on_out_of_domain must be one of {OUT_OF_DOMAIN_POLICIES}; "
+                f"got {on_out_of_domain!r}"
+            )
+        _check_o25_elastic(inelastic)
+        return _o25.Rrs_o25_nadir(iops, phase_params, geometry, wave)
     return conventions.rrs_to_Rrs(
         rrs_forward(
             iops,

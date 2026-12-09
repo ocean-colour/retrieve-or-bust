@@ -39,10 +39,10 @@ The three positional arguments are the pytrees of {mod}`robust.rt.types` —
 {class}`~robust.rt.types.Geometry` — plus an optional `wave` that defaults to
 the canonical grid. Everything after `mode` is keyword-only.
 
-## The three modes
+## The modes
 
-`mode` selects how much of the elastic half runs, so all three configurations
-compare on identical splits rather than on separately prepared data
+`mode` selects how much of the elastic half runs, so the three hybrid
+configurations compare on identical splits rather than on separately prepared data
 ([`design/rt_elastic_model.md`](gh:design/rt_elastic_model.md) §4.5). The
 values are {data}`~robust.rt.hybrid.MODES`:
 
@@ -60,20 +60,29 @@ values are {data}`~robust.rt.hybrid.MODES`:
 : $r_{rs}^{\mathrm{ZTT}} + \Delta r_{rs}$ — the default, and the model every
   accuracy number on this site refers to.
 
+`'o25_nadir'`
+: *(M9, opt-in.)* "O25 (PB24_nadir)" alone: the O25 form (Pitarch et al.
+  2025) fitted at nadir on PB24, each coefficient a cubic in the refracted
+  sun. It is exactly {func}`robust.rt.o25.Rrs_o25_nadir` in `forward` and
+  {func}`robust.rt.o25.rrs_o25_nadir` in `rrs_forward`, which are linked by
+  the shipped downwelling Fresnel transfer, not the nadir constants. Analytic,
+  no emulator, elastic only, nadir only (θs ≤ 70°, warning otherwise). Held
+  out on PB24 it reads 1.16% median in $R_{rs}$; the default is unchanged.
+
 A `mode` outside that tuple raises rather than silently defaulting, because a
 typo'd mode returning the hybrid would corrupt a comparison table with no
 visible symptom:
 
 ```text
 >>> forward(iops, phase_params, geometry, wave, "quadratic")
-ValueError: forward: mode must be one of ('ztt', 'emulator', 'hybrid'); got 'quadratic'
+ValueError: forward: mode must be one of ('ztt', 'emulator', 'hybrid', 'o25_nadir'); got 'quadratic'
 ```
 
 ## Which space the arithmetic happens in
 
 **Additivity holds exactly in $r_{rs}$ space and fails in $R_{rs}$ space.** The
-correction is defined and trained below the surface, so the three modes sum
-there; the air–water interface $R_{rs} = A\,r_{rs}/(1 - B\,r_{rs})$ is
+correction is defined and trained below the surface, so `'ztt'` and
+`'emulator'` sum to `'hybrid'` there; the air–water interface $R_{rs} = A\,r_{rs}/(1 - B\,r_{rs})$ is
 non-linear, so they do not sum above it. Measured on the first fixture scene at
 440 nm:
 

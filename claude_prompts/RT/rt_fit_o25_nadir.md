@@ -1633,3 +1633,162 @@ is measured: a backbone change moves every number `forward` gives.
   mode now (no default changed), and the emulator retrain against it as
   the next milestone's first item. No default changed.
 - No git command that changes state was run.
+
+### 2026-12-08 — Step 6b: `forward(mode="o25_nadir")`, Q33 (c) (Claude Opus 5.5)
+
+- **Read first:** JXP's answer to Q33: (c). The model becomes selectable
+  in `forward` now; ZTT stays the default; the emulator retrain against
+  O25 (PB24_nadir) is named as the next milestone's first item in task 7's
+  hand-off.
+- **Built.**
+  - `robust.rt.hybrid.MODES` gained `"o25_nadir"`. This is a deliberate
+    edit of a frozen enumeration (record §8.0); the two pins in
+    `test_env.py` were edited with it.
+  - `rrs_forward(mode="o25_nadir")` is `o25.rrs_o25_nadir`, and
+    `forward(mode="o25_nadir")` is `o25.Rrs_o25_nadir`, each bit for bit.
+    For this mode, `forward` returns the model's own `Rrs` rather than
+    `rrs_to_Rrs` of its `rrs`: O25 is defined above the surface, and a
+    round trip through the nadir constants would add a transfer error.
+    `forward` still returns `Rrs` and `rrs_forward` still returns `rrs`.
+  - The emulator arguments are ignored, as for `"ztt"`. `inelastic` must
+    be `None`, since the model is elastic only (Q14).
+  - Three tests in `test_o25_pb24_nadir.py`.
+  - `docs/model/forward.md` and `overview.md` list the mode.
+  - Record §7d.6 (step 6b), §8.0 and the module index updated.
+- **No existing mode, default or pinned number changed.**
+- **Gate.** Suite 998 passed / 5 skipped with the data, 914 passed / 89
+  skipped without `$OS_COLOR`, `$PAB_DATA_DIR` or the O25 checkout. ruff
+  check and format clean.
+- No git command that changes state was run.
+
+### 2026-12-08 — Task 7: M9 closed (Claude Fable 5.2)
+
+- **No package code changed, no script was run, no number recomputed.** No
+  pinned number moved. Every number written is from `design/o25_nadir/` or
+  the logs above.
+- **Read first:** this doc in full (JXP's answers to Q1–Q33, every log);
+  record §7d, §8.0 and the module index; the four generated reports and five
+  figures in `design/o25_nadir/`; report §9–§11; `make_report_figures.py`
+  and `docs/figures/make_docs_figures.py`; the diff since `dac7fd3` and the
+  uncommitted step 6b. Two sub-agents read the four `design/py` scripts and
+  the two test files; I read the package side.
+- **Written.**
+  - `reports/report_rt_elastic_model.md`, now version 1.3: a new §11
+    "Update (M9)" with a Hand-off subsection, one paragraph in the
+    executive summary, the M9 lines in §8, and the document map renumbered
+    to §12 with `rt_fit_o25_nadir.md`, `design/o25_nadir/` and record §7d.
+  - Record §7d marked complete; §7d.7 added.
+  - Three figures reused as byte-for-byte copies, the way M8 did it:
+    `reports/fig_o25_nadir_{objectives,rrs_bins,per_sun}.png`, from
+    `baseline_fig_objectives.png`, `baseline_fig_rrs_bins.png` and
+    `acceptance_fig_per_sun.png`.
+  - **Two scripts edited so the docs build finds them.**
+    `reports/make_report_figures.py` gained `O25_NADIR_FIGURES` and
+    `copy_o25_nadir_figures`. `DOCS_FIGURES` in
+    `docs/figures/make_docs_figures.py` gained the three names (fourteen
+    now). An image linked straight into `design/` would have been rewritten
+    to a GitHub page URL and shown broken.
+  - **For JXP's `git add`:** the three new PNGs under `reports/` are
+    untracked. The docs build raises if a listed figure is missing.
+  - Prose fixes in `docs/model/forward.md` (two sentences) and
+    `docs/model/overview.md` (a heading and a sentence) that still said
+    "three modes".
+- **Review: no error found in a fit or in a gated number.** Findings,
+  ranked. None was fixed in code.
+  1. **Licence, for JXP to decide.** `run_o25_nadir.py:480` writes the
+     θv = 0 column of the published LUT (40 numbers, from the GPL-3.0
+     checkout) into the committed `baseline_node_tables.json`
+     (`published_theta_v_0`, line 1385), and its θs = 0 row into
+     `baseline_metrics.md` (line 316). This is against Q13 and M8 Q17 (a).
+     The provenance string holds a local absolute path. `--check` is
+     byte-identical only with the checkout.
+  2. `o25.py:999` and the warning at `:1100` quote +0.96 / +1.62 pp at
+     80° / 87.75°. Those are the equal-weight cubic's. The shipped
+     θs = 0-exact cubic reads +0.92 / +1.68. The "Not asked" note under Q32 quotes the
+     same equal-weight numbers for the shipped model; left as written.
+  3. `Rrs_o25_nadir`'s docstring (`o25.py:1124`) still says "task 6 scores
+     this model".
+  4. The noise-unit columns of the `rrs` rows in `acceptance_metrics.md`
+     divide a sub-surface error by PACE's above-water σ
+     (`run_o25_nadir.py:283`). The `Rrs` rows are right. Not gated.
+  5. `accept_o25_nadir.py:304`: "the node table reproduces task 2" is
+     recorded and not a gate clause; the run's digest is not compared with
+     the shipped one.
+  6. Thin tests: the exact constraint is checked only for being satisfied,
+     at degrees 1 and 2 (`test_o25_nadir.py:319`); the polynomial tests use
+     an all-true window (`:296`, `:316`); "equals task 3"
+     (`fit_o25_nadir.py:192`) compares the code with itself; the test at
+     `:232` compares no committed number.
+  7. `rrs_o25_nadir` uses the direct beam alone when
+     `geometry.diffuse_fraction` is unset (`o25.py:1222`); the 1.71% quoted
+     in `hybrid.py` was measured with PB24's H.
+  8. `hybrid.py`'s module docstring: "all three options" (`:5`); and
+     `mode="ztt"` described as "ZTT (L23 µ∞)" (`:21`), stale since M8.
+  9. `run_o25_nadir.py`: a fixed sentence about which cells agree (`:797`);
+     the committed-number gate compares the median only (`:565`); both
+     scripts exit 0 on a gate FAIL.
+  10. Dead code in `ceilings_o25_nadir.py` (`:88`, `:434`, `:467`, `:474`;
+      a stale docstring at `:239`); an unreachable leak check
+      (`pb24.py:2418`); `error_stats` returns fewer keys when empty
+      (`validation.py:1162`).
+  - Older than M9, not fixed: `docs/reports/index.md` describes the elastic
+    report as version 1.0 with 3 figures; `docs/conf.py:248` says "eight
+    figures".
+- **The hand-off** (report §11).
+  1. **The emulator retrain against O25 (PB24_nadir)**, the next
+     milestone's first item (Q33 (c)). The shipped emulator was trained on
+     L23 against ZTT's "tt2017" variant, in `rrs`. O25 is native in `Rrs`
+     and nadir-only, so the design must first decide the space and the
+     geometry. The default is reconsidered only after that is measured.
+  2. **PACE noise outside 400–699 nm** (Q23 (c)): UV and NIR uncertainties
+     from PACE files, if a noise-weighted fit is wanted over the full range.
+  3. **The cubic ω terms** (Q31): −0.29 pp on PB24, with no L23 score, no
+     `Rrs`-bin breakdown and no θs-polynomial version. First thing to try if
+     the form is reopened.
+  4. **Left open by tasks 6 and 6b:** the transfer behind `rrs_o25_nadir`
+     (finding 7); θs > 70° (extrapolated, 3.80 / 4.89% against the node
+     table's 2.88 / 3.21%); the water model beyond 750 nm
+     (`mode="extrapolate"`, Q32); the P2c probe digit (1.10 against a
+     printed 1.11, task 2's strict gate FAIL, not adjusted); finding 1.
+- **Not run:** the suite and every `design/py` script (the main session is
+  running the suite). `ruff check` on the two edited scripts shows one
+  finding, older than this task and outside the `robust`/`design` scope
+  (`reports/make_report_figures.py:231`, B007).
+- No git command that changes state was run.
+
+### 2026-12-08 — After task 7: four review findings fixed (Claude Opus 5.5)
+
+- **Read first:** task 7's review (the entry above). I checked finding 1
+  against the files: it was right. I wrote that code in task 2, and
+  task 2's log wrongly said nothing from the checkout was committed.
+- **Finding 1, the licence breach, fixed.**
+  - `run_o25_nadir.py` no longer writes the published G's.
+    `baseline_node_tables.json`'s `published_theta_v_0` keeps only the
+    checkout's commit hash and the azimuth spread; the local path is gone
+    too.
+  - `baseline_metrics.md` no longer prints the published θs = 0 row.
+  - Task 2's files were regenerated, and only those lines changed (3
+    insertions, 65 deletions in two files). No score, CSV or figure moved,
+    and `run_o25_nadir --check` is identical.
+  - **For JXP:** the 40 values remain in the git history of
+    `baseline_node_tables.json` (commit `3530cea`). Whether that needs
+    rewriting is your call; I ran no git command.
+- **Findings 2, 3 and 8 fixed (docstrings).**
+  - `o25.py` quotes the shipped cubic's extrapolation (+0.92 / +1.68 pp;
+    3.80 / 4.89%, from `acceptance_metrics.md`) and task 6's scores.
+  - `hybrid.py`'s module docstring names the fourth mode and the current
+    `"ztt"` default.
+  - The "Not asked" note under Q32 still quotes the equal-weight +0.96 /
+    +1.62; it is left as written there, as Fable did.
+- **Left open, as the hand-off says:** findings 4–7, 9 and 10.
+- Report §11 ("Review at the close", hand-off item 4) and record §7d.7
+  updated to say finding 1 is fixed.
+- **Gate.**
+  - After the fixes: the six O25, hybrid and env test files pass (144
+    tests).
+  - Every `--check` (`accept`, `fit`, `run`, `ceilings` O25 nadir and
+    `fit_ztt_pb24_nadir`) is identical.
+  - ruff is clean.
+  - The full suite was last run before these fixes: 998 / 5 and 914 / 89
+    (step 6b).
+- No git command that changes state was run.

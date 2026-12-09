@@ -145,10 +145,12 @@ def test_no_stubs_remain():
 
 
 def test_hybrid_modes_declared():
-    """The three comparable configurations are named (design §4.5)."""
+    """The three comparable configurations are named (design §4.5), plus the
+    opt-in nadir model "O25 (PB24_nadir)" (M9, ``rt_fit_o25_nadir.md`` Q33 (c);
+    a deliberate edit of the frozen enumeration, record §8.0)."""
     from robust import rt
 
-    assert rt.hybrid.MODES == ("ztt", "emulator", "hybrid")
+    assert rt.hybrid.MODES == ("ztt", "emulator", "hybrid", "o25_nadir")
 
 
 # ------------------------------------------------------- reference data -----
@@ -297,7 +299,7 @@ def test_the_enumerations_the_signature_refers_to_are_frozen():
     """``mode`` and ``on_out_of_domain`` are strings validated against these."""
     from robust.rt import hybrid
 
-    assert hybrid.MODES == ("ztt", "emulator", "hybrid")
+    assert hybrid.MODES == ("ztt", "emulator", "hybrid", "o25_nadir")
     assert hybrid.OUT_OF_DOMAIN_POLICIES == ("warn", "ztt")
 
 

@@ -996,9 +996,9 @@ O25_PB24_NADIR_LEGENDRE = (
 O25_PB24_NADIR_MU_RANGE = (0.7129025141463304, 1.0)
 
 #: float: The largest solar zenith (degrees) of the fit. Beyond it the cubic
-#: is extrapolated (held out, P2: +0.96 pp at 80°, +1.62 pp at 87.75° against
-#: the node table; ``design/o25_nadir/ceilings_report.md``) and a concrete
-#: ``theta_s`` warns.
+#: is extrapolated (held out: 3.80% median at 80° and 4.89% at 87.75°, +0.92
+#: and +1.68 pp against the node table; ``design/o25_nadir/acceptance_metrics.md``)
+#: and a concrete ``theta_s`` warns.
 O25_PB24_NADIR_THETA_S_MAX = 70.0
 
 #: float: Above-water view zenith (degrees) beyond which a concrete
@@ -1097,7 +1097,7 @@ def _warn_outside_nadir_domain(geometry) -> None:
                 f"{O25_PB24_NADIR_NAME} is fitted for θs ≤ "
                 f"{O25_PB24_NADIR_THETA_S_MAX:g}°; geometry.theta_s reaches "
                 f"{worst:g}°. Beyond it the cubic in cos θs_w is extrapolated "
-                "(+1 to +1.6 pp median error at 80-88° on PB24).",
+                "(+0.9 to +1.7 pp median error at 80-88° on PB24).",
                 conventions.DomainWarning,
                 stacklevel=3,
             )
@@ -1122,8 +1122,9 @@ def Rrs_o25_nadir(
     (``rt_fit_o25_nadir.md``): the coefficients are fitted at nadir by
     relative least squares on all 451 PB24 bands (not unweighted on OLCI's
     12), and they are smooth in θs (a cubic, not a table). Held out on PB24
-    (nadir, suns 0-70°, all bands) the per-sun table it replaces reads
-    1.16% median in ``Rrs``; task 6 scores this model.
+    (nadir, suns 0-70°, all bands) it reads 1.165% median and 3.78% q90 in
+    ``Rrs`` (the per-sun table it replaces: 1.163 / 3.77%), and 1.44% rRMS
+    on L23 (``design/o25_nadir/acceptance_metrics.md``; M9 task 6).
 
     **Elastic only.** Fitted on Raman-free PB24; inelastic corrections are
     applied separately (``rt_fit_pb24.md`` Q43, ``rt_fit_o25_nadir.md`` Q14).

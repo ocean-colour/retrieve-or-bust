@@ -313,9 +313,8 @@ On the training rows at the window suns with R ≤ 0.06 (14,219,494 points), wei
 | node table, P2, OLCI bands | 0.05964 | 0.01285 | 0.04004 | 0.11762 |
 | node table, P0c, OLCI bands | 0.05739 | 0.02648 | 0.04231 | 0.10982 |
 | node table, P2, fitted to rrs | 0.11285 | 0.01586 | 0.07719 | 0.17421 |
-| O25 as published (in sample) | 0.05737 | 0.02635 | 0.04237 | 0.10979 |
 
-The published LUT's θv = 0 column is the same at every azimuth node to 0.0e+00.
+The published LUT's θv = 0 column (read at run time from the checkout at commit `9978fade945f10eaa3d389cfa8a23f57dae72578`; its values are GPL-3.0 and are not reproduced here) is the same at every azimuth node to 0.0e+00.
 
 Suns: 0°, 10°, 20°, 30°, 40°, 50°, 60°, 70°, 80°, 87.75°. The 13 azimuth nodes of PB24 at nadir agree to 0.0e+00; φ = 0 is used.
 

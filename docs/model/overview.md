@@ -83,12 +83,13 @@ $R_{rs} = A\,r_{rs} / (1 - B\,r_{rs})$ is non-linear. Use
 scoring; use {func}`robust.rt.hybrid.forward` for the above-water quantity an
 instrument would see.
 
-## The three modes, and the two guarantees
+## The modes, and the two guarantees
 
-{data}`robust.rt.hybrid.MODES` is `('ztt', 'emulator', 'hybrid')`: the analytic
+{data}`robust.rt.hybrid.MODES` is `('ztt', 'emulator', 'hybrid', 'o25_nadir')`;
+the last is M9's opt-in analytic nadir model. The first three are the analytic
 backbone alone, the learned correction $\Delta r_{rs}$ alone, and their sum,
 which is the default and the model every accuracy number on this site refers to.
-Having all three behind one signature is what lets them be scored on identical
+Having those three behind one signature is what lets them be scored on identical
 splits rather than on separately prepared data.
 
 Two properties are worth knowing before you use any of them, and both have their

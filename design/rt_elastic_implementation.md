@@ -3931,8 +3931,8 @@ tasks and questions Q1–Q16. M9's record will be §7d.
 
 ## 7d. M9 — the O25 form at nadir
 
-*Status: in progress (tasks 1–6 of 7 done, 2026-12-07; §7d.1–§7d.6). Decisions Q1–Q32,
-the open question Q33 (Q12 (b)) and the tasks are in
+*Status: **complete** (tasks 1–7 and step 6b done, 2026-12-08;
+§7d.1–§7d.7). Decisions Q1–Q33 and the tasks are in
 [`claude_prompts/RT/rt_fit_o25_nadir.md`](../claude_prompts/RT/rt_fit_o25_nadir.md).*
 
 M9 takes the O25 form (Pitarch et al. 2025), refit per node already the best
@@ -4259,6 +4259,133 @@ can select it, is put to JXP as **Q33** with the numbers; nothing in
 script end to end on the miniature with `--check`; the float64 guard; the
 committed gate).
 
+**6b — the opt-in mode (Q33 (c)), 2026-12-08 (Opus 5.5).** JXP chose (c):
+`forward` can select the model now, the default stays ZTT, and the emulator
+retrain against it is the next milestone's first item.
+
+- `robust.rt.hybrid.MODES` is now `("ztt", "emulator", "hybrid",
+  "o25_nadir")`. This is a deliberate edit of a frozen enumeration (§8.0),
+  made together with its two pins in `test_env.py`.
+- `rrs_forward(..., mode="o25_nadir")` is exactly `o25.rrs_o25_nadir`.
+- `forward(..., mode="o25_nadir")` is exactly `o25.Rrs_o25_nadir`, the
+  model's own `Rrs`, bit for bit. It is **not** `rrs_to_Rrs` of the
+  `rrs`: O25 is defined above the surface, so a round trip through the
+  nadir constants would add a transfer error that is not the model's. For
+  this mode alone, the two entry points are related by the shipped
+  downwelling Fresnel transfer. The return convention of §8.0 (`forward`
+  gives `Rrs`, `rrs_forward` gives `rrs`) holds.
+- The emulator, `check_domain` and `on_out_of_domain` are ignored, as for
+  `"ztt"`; an invalid `on_out_of_domain` still raises.
+- `inelastic` must be `None`: the model is elastic only (Q14), and this
+  raises `ValueError`.
+- Every existing mode, default and pinned number is unchanged.
+- Tests (in `test_o25_pb24_nadir.py`): both entry points equal the model
+  bit for bit; the mode loads no emulator and rejects `inelastic`; it is
+  differentiable through `forward`.
+- `docs/model/forward.md` and `overview.md` list the mode.
+
+### 7d.7 Task 7 — M9 closed
+
+2026-12-08 (Fable 5.2). No package code changed and no number was
+recomputed.
+
+**Written.** `reports/report_rt_elastic_model.md` is now version 1.3. Its new
+§11 "Update (M9)" covers the model, the objective study, the ceilings, the
+gate, the opt-in mode, the limits and the hand-off. The document map is now
+§12. Three figures are reused as byte-for-byte copies of committed ones:
+
+| `reports/` | `design/o25_nadir/` |
+|---|---|
+| `fig_o25_nadir_objectives.png` | `baseline_fig_objectives.png` |
+| `fig_o25_nadir_rrs_bins.png` | `baseline_fig_rrs_bins.png` |
+| `fig_o25_nadir_per_sun.png` | `acceptance_fig_per_sun.png` |
+
+`reports/make_report_figures.py` gained `O25_NADIR_FIGURES` and
+`copy_o25_nadir_figures`, and `DOCS_FIGURES` in
+`docs/figures/make_docs_figures.py` now lists fourteen figures. The docs
+build fails if a listed figure is missing, so the three new PNGs must be
+committed with the report.
+
+**The review** (the diff since `dac7fd3`, and the uncommitted step 6b). No
+error was found in a fit or in a gated number: the training and held-out
+sides are separate everywhere, the window is θs ≤ 70°, and the joint
+polynomial fit and its θs = 0 constraint are right. Findings, ranked; none
+was fixed in code:
+
+1. **Licence, for JXP.** `run_o25_nadir.py:480` writes the θv = 0 column of
+   the published LUT (10 suns × 4 G's, 40 numbers, read from the GPL-3.0
+   checkout) into the committed `baseline_node_tables.json`
+   (`published_theta_v_0`), and prints its θs = 0 row in
+   `baseline_metrics.md`. That is against "nothing from the O25 checkout is
+   committed" (Q13; M8 Q17 (a)). The provenance string beside it holds a
+   local absolute path. Because of it, the script's `--check` is
+   byte-identical only with the checkout present.
+2. **The extrapolation numbers in `o25.py` are another fit's.**
+   `o25.py:999` and the warning text at `:1100` quote +0.96 / +1.62 pp at
+   80° / 87.75°. Those are the equal-weight cubic's. The shipped
+   θs = 0-exact cubic reads +0.92 / +1.68 (`acceptance_metrics.md`).
+3. **A stale docstring.** `Rrs_o25_nadir` (`o25.py:1124`) says "task 6
+   scores this model". Task 6 has: 1.165 / 3.78%.
+4. **Noise units on `rrs` rows.** `run_o25_nadir.score` (`:283`) divides
+   every error by PACE's *above-water* σ. The `rrs` rows of the noise-unit
+   columns in `acceptance_metrics.md` are therefore not meaningful. The
+   `Rrs` rows are. Reported, never gated.
+5. **Two checks that are stated and not enforced.**
+   `accept_o25_nadir.py:304` records whether the refit node table
+   reproduces task 2, but it is not a gate clause, and the gate does not
+   compare the run's digest with the shipped one.
+6. **Thin tests.** The exact-constraint fit is tested only for satisfying
+   the constraint, at degrees 1 and 2 (`test_o25_nadir.py:319`). Both
+   synthetic polynomial tests use an all-true window (`:296`, `:316`). The
+   "equals task 3" check (`fit_o25_nadir.py:192`) compares the same code
+   with itself. `test_committed_tables_reproduce_their_probe_numbers`
+   (`:232`) compares no committed number.
+7. **`rrs_o25_nadir` without H.** The transfer uses the direct beam alone
+   when `geometry.diffuse_fraction` is unset (`o25.py:1222`). The 1.71%
+   that `hybrid.py`'s docstring quotes was measured with PB24's H. A design
+   question, in the hand-off.
+8. **`hybrid.py`'s module docstring** still says "all three options"
+   (`:5`) and, since M8, wrongly that `mode="ztt"` is "ZTT (L23 µ∞)"
+   (`:21`).
+9. **Reporting details in `run_o25_nadir.py`.** A fixed sentence says every
+   median cell agrees whenever any probe cell misses (`:797`). The
+   committed-number gate compares the median only (`:565`). Both scripts
+   exit 0 on a gate FAIL.
+10. **Dead code.** `ceilings_o25_nadir.py`: `CEILINGS` (`:88`), three
+    computed and unwritten entries (`:434`, `:467`, `:474`), a stale
+    docstring (`:239`). `pb24.split_realisations` (`pb24.py:2418`) tests a
+    leak that `setdiff1d` has already made impossible.
+    `validation.error_stats` (`:1162`) returns fewer keys for an empty
+    selection.
+
+Fixed, prose only: `docs/model/forward.md` and `overview.md` still said
+"three modes" in two sentences and a heading beside the four-value `MODES`.
+Not fixed and older than M9: `docs/reports/index.md` describes the elastic
+report as version 1.0 with 3 figures, and `docs/conf.py:248` says "eight
+figures".
+
+**The hand-off** is report §11 ("Hand-off"): the emulator retrain against
+O25 (PB24_nadir) as the next milestone's first item, with the space and the
+geometry to decide first (Q33 (c)); PACE noise outside 400–699 nm
+(Q23 (c)); the cubic ω terms, unmeasured on L23 (Q31); and what tasks 6 and
+6b left open (the transfer behind `rrs_o25_nadir`, θs > 70°, the water
+model, the P2c probe digit, finding 1).
+
+
+**Fixed after the review** (2026-12-08, Opus 5.5). These are findings 1, 2,
+3 and 8. The rest stay open, as the hand-off says.
+
+- **Finding 1 (licence).** `run_o25_nadir.py` no longer writes the
+  published G's. `published_theta_v_0` now records only the checkout's
+  commit and the azimuth spread, and the θs = 0 row is gone from
+  `baseline_metrics.md`. Task 2's files were regenerated, and only those
+  lines changed: no score, CSV or figure moved, and `--check` is
+  identical. The values remain in the git history (commit `3530cea`); only
+  JXP can decide whether that needs rewriting.
+- **Findings 2 and 3.** `o25.py` now quotes the shipped cubic's
+  extrapolation (+0.92 / +1.68 pp; 3.80 / 4.89%) and task 6's scores.
+- **Finding 8.** `hybrid.py`'s module docstring names the fourth mode and
+  the current `"ztt"` default.
 ## 8. Cross-cutting conventions (as implemented)
 
 ### 8.0 The frozen `forward` API (M5 task 15)
@@ -4306,6 +4433,10 @@ changes by accident.
 - Changing the **return convention**: `forward` returns above-water `Rrs`, and the
   subsurface counterpart is the separately named `hybrid.rrs_forward`. Scoring happens in
   `rrs` (design §6), so the two must never be confused.
+
+**Edits made under the freeze.** M9 (Q33 (c), §7d.6) appended `"o25_nadir"`
+to `MODES`, an opt-in analytic mode. No existing mode, default or number
+changed, and the pins in `test_env.py` were edited in the same change.
 
 **What an audit of the freeze found, and what closed it.** A signature pin is worth less
 than it looks, because the ways a downstream caller actually gets hurt mostly leave the
@@ -4404,7 +4535,8 @@ robust/
     emulator.py        ✅ M3  relative-δ Flax MLP + Optax training, save/load;
                              M7: backbone_variant (§7b.8)
     hybrid.py          ✅ M3  forward()/rrs_forward(), MODES, DomainWarning,
-                             on_out_of_domain policy (M4)
+                             on_out_of_domain policy (M4); M9: mode
+                             "o25_nadir" (opt-in, §7d.6)
     validation.py      ✅ M4  rrms(); per-λ/zenith/B_p, throughput, grads;
                              M9: error_stats, nadir_summary, l23_zenith_scores (§7d.1)
     baselines.py       ✅ M2  standard Gordon (PR05: see §6.4); O25 moved out in M9

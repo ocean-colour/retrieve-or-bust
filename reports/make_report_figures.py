@@ -22,6 +22,9 @@ Figures written beside this script:
 - ``fig_pb24_view_and_psi.png``, ``fig_ztt_pb24_nadir_ladder.png``,
   ``fig_ztt_pb24_nadir_breakdowns.png`` -- M8: copies of committed figures in
   ``design/ztt_pb24/`` (:func:`copy_pb24_figures`).
+- ``fig_o25_nadir_objectives.png``, ``fig_o25_nadir_rrs_bins.png``,
+  ``fig_o25_nadir_per_sun.png`` -- M9: copies of committed figures in
+  ``design/o25_nadir/`` (:func:`copy_o25_nadir_figures`).
 - ``fig_ztt_l23_ladder.png`` -- M7: the ZTT backbone refit to L23, per solar
   zenith, one L23 term added per step.
 
@@ -312,10 +315,33 @@ def copy_pb24_figures():
         shutil.copyfile(source / original, HERE / name)
 
 
+#: M9 (report §11): figures **reused**, not redrawn -- byte-for-byte copies of
+#: the committed figures under ``design/o25_nadir/`` (written by
+#: ``run_o25_nadir.py`` and ``accept_o25_nadir.py``), placed beside the report
+#: under the ``fig_*`` names the docs build expects.
+O25_NADIR_FIGURES = {
+    "fig_o25_nadir_objectives.png": "baseline_fig_objectives.png",
+    "fig_o25_nadir_rrs_bins.png": "baseline_fig_rrs_bins.png",
+    "fig_o25_nadir_per_sun.png": "acceptance_fig_per_sun.png",
+}
+
+
+def copy_o25_nadir_figures():
+    """M9: copy the committed O25-nadir figures the report reuses (see
+    :data:`O25_NADIR_FIGURES`)."""
+    import shutil
+
+    source = HERE.parent / "design" / "o25_nadir"
+    for name, original in O25_NADIR_FIGURES.items():
+        shutil.copyfile(source / original, HERE / name)
+
+
 if __name__ == "__main__":
     fig_architecture()
     fig_rrms_ladder()
     fig_unseen_zenith()
     fig_ztt_l23_ladder()
     copy_pb24_figures()
-    print(f"wrote 4 figures and copied {len(PB24_FIGURES)} to {HERE}")
+    copy_o25_nadir_figures()
+    n_copied = len(PB24_FIGURES) + len(O25_NADIR_FIGURES)
+    print(f"wrote 4 figures and copied {n_copied} to {HERE}")

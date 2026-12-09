@@ -356,3 +356,54 @@ def test_committed_acceptance_gate_passed():
     assert s["window"]["q90_abs"] <= 0.04
     row = m["l23_heldout_rrms"]["Rrs"][O25.O25_PB24_NADIR_NAME]
     assert max(row[k] for k in ("held-out", "0", "30", "60")) < 2.90
+
+
+# ------------------------------- Q33 (c): the opt-in mode of ``forward`` ----
+def _forward_args(H=None):
+    from robust.rt.types import PhaseParams as PP
+
+    a, bb_w, bb_p = _iops()
+    iops = IOPs(a=jnp.asarray(a), bb_w=jnp.asarray(bb_w), bb_p=jnp.asarray(bb_p))
+    phase = PP(B_p=jnp.full(a.shape, 0.015))
+    return iops, phase, _nadir(jnp.linspace(0.0, 70.0, a.shape[0]), H=H)
+
+
+def test_forward_mode_o25_nadir_is_the_model_bit_for_bit(jax_x64):
+    from robust.rt import hybrid
+
+    H = jnp.asarray(np.random.default_rng(1).uniform(0.05, 0.5, (6, 5)))
+    iops, phase, geom = _forward_args(H)
+    np.testing.assert_array_equal(
+        np.asarray(hybrid.forward(iops, phase, geom, None, "o25_nadir")),
+        np.asarray(O25.Rrs_o25_nadir(iops, phase, geom)),
+    )
+    np.testing.assert_array_equal(
+        np.asarray(hybrid.rrs_forward(iops, phase, geom, None, "o25_nadir")),
+        np.asarray(O25.rrs_o25_nadir(iops, phase, geom)),
+    )
+
+
+def test_forward_mode_o25_nadir_needs_no_emulator_and_is_elastic_only():
+    from robust.rt import hybrid
+    from robust.rt.types import Inelastic
+
+    iops, phase, geom = _forward_args()
+    sentinel = object()  # would fail if the emulator were touched
+    out = hybrid.forward(iops, phase, geom, None, "o25_nadir", emulator=sentinel)
+    assert np.all(np.isfinite(np.asarray(out)))
+    for fn in (hybrid.forward, hybrid.rrs_forward):
+        with pytest.raises(ValueError, match="elastic only"):
+            fn(iops, phase, geom, None, "o25_nadir",
+               inelastic=Inelastic(fluorescence=False))  # fmt: skip
+    with pytest.raises(ValueError, match="on_out_of_domain"):
+        hybrid.forward(iops, phase, geom, None, "o25_nadir", on_out_of_domain="x")
+
+
+def test_forward_mode_o25_nadir_is_differentiable(jax_x64):
+    from robust.rt import hybrid
+
+    iops, phase, geom = _forward_args()
+    g = jax.grad(lambda i: hybrid.forward(i, phase, geom, None, "o25_nadir").sum())(
+        iops
+    )
+    assert all(np.all(np.isfinite(np.asarray(x))) for x in (g.a, g.bb_w, g.bb_p))
