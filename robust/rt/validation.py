@@ -1120,7 +1120,7 @@ def markdown_table(rows: list[list], headers: list[str]) -> str:
 
 
 # ----------------------------------------------- nadir scoring (M9 task 1) ---
-#: Breakdown bins of the nadir scoring (M8 task 9, kept for M9): bb/a,
+#: Breakdown bins of the nadir scoring (M8 task 9, kept for M9) in bb/a,
 #: ``eta_bb = bb_w/bb`` and ``B_p``. The bb/a edge 0.5946 is ZTT (PB24_nadir)'s
 #: domain limit.
 NADIR_BBA_EDGES = (0.0, 1e-3, 1e-2, 0.1, 0.5946, 2.0, np.inf)

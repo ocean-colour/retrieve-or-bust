@@ -12,6 +12,17 @@ Two models are described here: standard Gordon (1988), in
 `baselines` in M9 task 1). A third, PR05, is deliberately absent and recorded
 as a gap rather than approximated.
 
+:::{note}
+{mod}`robust.rt.o25` now holds two different things that share the O25
+equation. This page is about the first: the **refit on L23**, 12 numbers on
+three suns, a yardstick that is never used as a model. The second is
+**"O25 (PB24_nadir)"**, the same form fitted at nadir on PB24 with each
+coefficient a cubic in the sun, which ships as `forward(..., mode="o25_nadir")`.
+It has its own page, {doc}`o25_nadir`. Nothing below describes it: the
+non-differentiable table nodes, the clamp above 60° and the three-sun table
+are properties of the L23 refit only.
+:::
+
 *Sources for this page: the {mod}`robust.rt.baselines` module docstring and the
 docstrings of {func}`~robust.rt.baselines.rrs_gordon`,
 {func}`~robust.rt.o25.Rrs_o25`,

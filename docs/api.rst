@@ -103,16 +103,18 @@ against, plus the seeded held-out splits the acceptance gate needs.
 data.pb24 -- the multi-angular reference
 ----------------------------------------
 
-Bozorgmehr+2024 (PB24), a 5000-realisation HydroLight release carrying 1300
-viewing geometries per realisation on the 12 OLCI bands -- the dataset that
-supplies the BRDF axis L23 cannot. Loader, the three held-out splits
+Pitarch & Brando (2024; PB24), a 5000-realisation HydroLight release carrying
+1300 viewing geometries per realisation, hyperspectral (451 bands, 350--800 nm)
+and on the 12 OLCI bands -- the dataset that supplies the BRDF axis L23 cannot. Loader, the three held-out splits
 (realisation, ``B_p`` band, geometry), per-axis geometry subsampling, and
 ``fit_transfer``, which fits a surface transfer on a consumer's own training
 rows.
 
-No accuracy claim on this site rests on PB24. It is here because the elastic
-model was *measured* against it and the result was negative --- see
-:doc:`using/limitations` and ``design/m5_report.md``.
+One accuracy claim on this site rests on PB24: the opt-in nadir model
+"O25 (PB24_nadir)" was fitted and scored on it (:doc:`model/o25_nadir`). The
+default hybrid's numbers do not; it was *measured* against PB24 off-nadir and
+the result was negative --- see :doc:`using/limitations` and
+``design/m5_report.md``.
 
 .. automodule:: robust.rt.data.pb24
    :members:
@@ -250,11 +252,12 @@ quoted from a paper.
 o25 -- the O25 forward model
 ----------------------------
 
-O25 (Pitarch et al. 2025): the four-coefficient form, its L23 refit, the
-per-node fitter and the published-LUT reader. Moved from ``baselines`` in M9
-task 1. Since M9 task 5 it also ships "O25 (PB24_nadir)"
-(``Rrs_o25_nadir`` / ``rrs_o25_nadir``): the form fitted at nadir on PB24,
-each G a cubic in ``cos θs_w``.
+O25 (Pitarch et al. 2025): the four-coefficient form, its L23 refit
+(:doc:`model/baselines`), the per-node fitter, the fitting objectives and the
+published-LUT reader. It also ships "O25 (PB24_nadir)" (``Rrs_o25_nadir`` /
+``rrs_o25_nadir``): the form fitted at nadir on PB24, each G a cubic in
+``cos θs_w``, which ``forward(mode="o25_nadir")`` selects and composes the
+inelastic terms onto. :doc:`model/o25_nadir` is its chapter.
 
 .. automodule:: robust.rt.o25
    :members:

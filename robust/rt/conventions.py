@@ -1224,7 +1224,7 @@ def fit_fresnel_transfer(
 # ------------------------------------------- the transfer at nadir (M9 task 1)
 #: Names of the four nadir transfers of :func:`nadir_transfers`.
 NADIR_TRANSFER_SHIPPED = "shipped, θv only (FRESNEL_A0/B)"
-#: The shipped downwelling form: the one M8's nadir ``Rrs`` scores use.
+#: The shipped downwelling form, which M8's nadir ``Rrs`` scores use.
 NADIR_TRANSFER_SHIPPED_TD = "shipped, downwelling (FRESNEL_TD_A0/B)"
 
 

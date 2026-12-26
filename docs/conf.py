@@ -210,6 +210,15 @@ nitpick_ignore_regex = [
     # The quoted shape strings themselves (`'wave'`, `'*batch wave'`, and the
     # bare `'` pair that `Float[Array, "..."]` splits into). 38 of the 454.
     ("py:class", r"'.*$"),
+    # The same family, from a shape string that begins with an ellipsis:
+    # `Float[Array, "... component"]` splits after the dots and leaves the
+    # tail ` component'` (M7's `PhaseParams.ff_B`, three targets).
+    ("py:class", r" \w+'$"),
+    # NumPy-style choice sets, `variant : {"l23", "tt2017"}`. The docstring
+    # standard asks for them, and the Python domain splits them on the commas
+    # into `{"l23"`, `"tt2017"}`, ...: values, not classes (M7-M9's `variant`,
+    # `mu_inf`, `psi_klu` and `azimuth` parameters).
+    ("py:class", r'\{?".*"\}?$'),
     # `numpy.float64` is a real, precisely-named type -- unlike the family
     # above -- but numpy's own objects.inv has no `py:class` entry for it
     # (verified: its scalar dtypes are documented only as C-API enumerators,
@@ -245,7 +254,7 @@ intersphinx_mapping = {
 # -- Generated assets --------------------------------------------------------
 #
 # The site's figures and its two reports are committed once, under ``reports/``.
-# `copy_assets()` copies the eight figures into ``docs/_static/`` and writes the
+# `copy_assets()` copies the fourteen figures into ``docs/_static/`` and writes the
 # two reports into ``docs/reports/`` as generated pages (image paths repointed
 # at ``_static``, repo-relative links rewritten onto ``github_url_base``, a
 # generated-file banner prepended). Both destinations are gitignored

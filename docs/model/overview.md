@@ -85,10 +85,17 @@ instrument would see.
 
 ## The modes, and the two guarantees
 
-{data}`robust.rt.hybrid.MODES` is `('ztt', 'emulator', 'hybrid', 'o25_nadir')`;
-the last is M9's opt-in analytic nadir model. The first three are the analytic
+{data}`robust.rt.hybrid.MODES` is `('ztt', 'emulator', 'hybrid', 'o25_nadir')`.
+The last is a separate, opt-in analytic model for nadir viewing,
+"O25 (PB24_nadir)": the four-coefficient form of Pitarch et al. (2025) fitted
+on PB24, which replaces the whole elastic bracket of the law above and takes
+the same inelastic terms. It is the most accurate analytic elastic model in
+the package at nadir (1.16 % median in $R_{rs}$ held out on PB24, against
+4.91 % for the ZTT backbone), and {doc}`o25_nadir` describes it. The first
+three are the analytic
 backbone alone, the learned correction $\Delta r_{rs}$ alone, and their sum,
-which is the default and the model every accuracy number on this site refers to.
+which is the default and the model every accuracy number on this site refers to
+(those on {doc}`o25_nadir` apart).
 Having those three behind one signature is what lets them be scored on identical
 splits rather than on separately prepared data.
 
@@ -145,6 +152,7 @@ guarantee, and what "unvalidated" rules out.
 | $s_C K_{\mathrm{cdom}}$ — CDOM fluorescence, **off by default and unvalidated** | {mod}`robust.rt.cdom_fl` | {func}`~robust.rt.cdom_fl.cdom_kernel`, {class}`~robust.rt.types.CDOMFl` |
 | $\varphi_C$ and the process switches | {mod}`robust.rt.types` | {class}`~robust.rt.types.Inelastic` |
 | $\delta_R$, $\delta_F$ — the learned heads | {mod}`robust.rt.inelastic_corr` | {func}`~robust.rt.inelastic_corr.corrected_raman_factor`, {func}`~robust.rt.inelastic_corr.corrected_fluorescence`, {class}`~robust.rt.inelastic_corr.CorrectionHeads` |
+| The analytic nadir model, opt-in | {mod}`robust.rt.o25` | {func}`~robust.rt.o25.Rrs_o25_nadir`, {func}`~robust.rt.o25.rrs_o25_nadir`, {data}`~robust.rt.o25.O25_PB24_NADIR_LEGENDRE` |
 | What the model must beat | {mod}`robust.rt.baselines`, {mod}`robust.rt.o25` | {func}`~robust.rt.baselines.rrs_gordon`, {func}`~robust.rt.o25.rrs_o25` |
 | The reference data (L23) | {mod}`robust.rt.data.l23` | {func}`~robust.rt.data.l23.load_batch`, {func}`~robust.rt.data.l23.make_splits` |
 | The scoring protocol | {mod}`robust.rt.validation` | {func}`~robust.rt.validation.rrms`, {func}`~robust.rt.validation.score_models` |
@@ -164,5 +172,6 @@ fluorescence
 cdom_fluorescence
 corrections
 baselines
+o25_nadir
 surface
 ```

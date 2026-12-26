@@ -27,7 +27,7 @@ The **Source** column names which report's bibliography an entry comes from:
 | Reference | Source |
 | --- | --- |
 | **Park, Y.-J., & Ruddick, K. (2005)**, *Appl. Opt.* 44, 1236 — the 4th-order bidirectional polynomial. | E |
-| **Pitarch, J., et al. (2025)** — the O25 bivariate (`ω_bw`, `ω_bp`) BRDF model; the modern benchmark. | E |
+| **Pitarch, J., et al. (2025)** — the O25 bivariate (`ω_bw`, `ω_bp`) BRDF model; the modern benchmark, and the form of the opt-in nadir model "O25 (PB24_nadir)" ({doc}`model/o25_nadir`). | E |
 
 These are the two baselines the hybrid model is scored against, referred to
 throughout the reports and the code as **PR05** and **O25**.

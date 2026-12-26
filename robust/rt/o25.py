@@ -644,12 +644,12 @@ O25_DIR_ENV = "O25_DIR"
 #: (``G0w`` is ``Gw0``), so this is *not* the alphabetical order.
 O25_PUBLISHED_FILES = ("G0w.txt", "G1w.txt", "G0p.txt", "G1p.txt")
 
-#: The published LUT's solar-zenith nodes, which are PB24's: 0-80 by 10 and
+#: The published LUT's solar-zenith nodes (PB24's), 0-80 by 10 and
 #: 87.75. O25's own code labels the last node 87.5 (``get_G_O25_4D.py``); the
 #: PB24 files say 87.75, and the label only matters between 80 and the last node.
 O25_PUBLISHED_THETA_S = (0.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 87.75)
 
-#: The published LUT's above-water view-zenith nodes, PB24's: 0-80 by 10, 87.5.
+#: The published LUT's above-water view-zenith nodes (PB24's), 0-80 by 10 and 87.5.
 O25_PUBLISHED_THETA_V = (0.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 87.5)
 
 #: The relative-azimuth nodes of :func:`o25_published_table`, **in PB24's
@@ -828,7 +828,7 @@ def o25_published_table(path=None, *, azimuth: str = "pb24") -> O25Table:
 #: - ``"P0c"``, ``"P1c"``, ``"P2c"``: the same, points with ``R > 0.06``
 #:   dropped. ``P0c`` is the paper's objective.
 #: - ``"PACE"``: ``w = 1/sigma(lambda)^2``, ``sigma`` the typical PACE
-#:   uncertainty (:func:`robust.pace.noise.sigma_typical_at`); 400-699 nm only.
+#:   uncertainty (``robust.pace.noise.sigma_typical_at``); 400-699 nm only.
 #: - ``"PACE5"``: ``w = 1/(sigma(lambda)^2 + (0.05 R)^2)``; 400-699 nm only.
 #:
 #: Q25 dropped the per-band objective of Q20 (d).
@@ -950,7 +950,7 @@ def Rrs_o25_nodes(G, w_bw, w_bp) -> np.ndarray:
 #: str: The model's name in every table.
 O25_PB24_NADIR_NAME = "O25 (PB24_nadir)"
 
-#: **"O25 (PB24_nadir)": the shipped coefficients** (M9 task 5;
+#: **The shipped coefficients of "O25 (PB24_nadir)"** (M9 task 5;
 #: ``rt_fit_o25_nadir.md`` Q27-Q29). Rows ``Gw0, Gw1, Gp0, Gp1``; columns the
 #: Legendre coefficients of ``P_0 … P_3`` in
 #: ``t = (2µ − µ_lo − µ_hi)/(µ_hi − µ_lo)``, ``µ = cos θs_w``,
@@ -1011,11 +1011,13 @@ O25_PB24_NADIR_THETA_S_MAX = 70.0
 #: :data:`robust.rt.ztt.NADIR_TOL_DEG`).
 O25_PB24_NADIR_THETA_V_TOL = 0.5
 
-#: The leak guard: the number and the digest
-#: (:func:`robust.rt.conventions.realisation_digest`) of the realisation ids
-#: the coefficients were fitted on. A test checks they are the realisation
+#: The leak guard, part one. This is the number of realisation ids the
+#: coefficients were fitted on; :data:`O25_PB24_NADIR_TRAINING_DIGEST` is
+#: their digest. A test checks they are the realisation
 #: split's training ids.
 O25_PB24_NADIR_N_TRAINING = 4000
+#: str: The digest (:func:`robust.rt.conventions.realisation_digest`) of the
+#: realisation ids the coefficients were fitted on.
 O25_PB24_NADIR_TRAINING_DIGEST = (
     "3dd4bcb017fcded0f23f7a899cf091b6fd64e74736f77261d1eec92ca541219c"
 )

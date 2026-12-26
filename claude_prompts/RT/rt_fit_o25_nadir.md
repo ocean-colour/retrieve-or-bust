@@ -2229,3 +2229,93 @@ is measured: a backbone change moves every number `forward` gives.
   `robust/tests/test_o25_nadir_inelastic.py`,
   `design/py/o25_nadir_inelastic_l23.py` and
   `design/o25_nadir/inelastic_l23.{md,csv}` are untracked.
+
+### 2026-12-25 — Task 9: the checks, and the docs for the O25 model (Claude Fable 5.2)
+
+- **No model code, test, tolerance or pinned number changed.** The edits
+  are docstrings, the docs site, `docs/conf.py`, the CI workflow, record
+  §7d.9 and this entry. Run on `profx`.
+- **The checks did not pass as pushed.** CI on `fit-pb24` (commit
+  `90efa0f`) was red on two of its three jobs, and had been for the whole
+  branch. The `gh` token here is invalid, so I could not read the job logs;
+  I rebuilt both jobs' environments from the workflow's install lines and
+  reproduced the failures.
+  - **sphinx (`-W`): 54 warnings, now 0.** All from M7–M9 docstrings in
+    `o25.py`, `ztt.py`, `data/pb24.py`, `validation.py` and
+    `conventions.py`:
+    - a colon on the first line of a `#:` comment, which napoleon reads as
+      "type: description";
+    - `|error|` and `|dev|`, read as substitutions;
+    - roles pointing at modules that are not on the API page, or at ocpy.
+    The docstrings were reworded at source.
+    `O25_PB24_NADIR_TRAINING_DIGEST` gained its own doc comment. Two
+    families were added to `nitpick_ignore_regex`: NumPy choice sets
+    (`{"l23", "tt2017"}`) and shape strings that start with an ellipsis.
+  - **pytest, 88 of the failures: ocpy.** `robust.rt.data.pb24` imports
+    `ocpy.hydrolight.pb24`, which is only on ocpy's `pb24` branch
+    (`origin/pb24`, pushed, not merged). CI installs ocpy's main. The
+    workflow now installs `ocpy@pb24`.
+  - **pytest, 4 more: jax 0.12.** CI installs the newest jax. Under
+    0.12.2 four reference tests fail on this machine (differences of 6e-7
+    to 2e-5 relative, in float32); under 0.11.1, the `ocean14` version,
+    they pass. The workflow now installs `jax<0.12`. The four are
+    `test_kernel_jit_and_vmap`,
+    `test_inelastic_default_regression_close_everywhere`,
+    `test_nadir_matches_the_pre_task4_reference` and
+    `test_tt2017_variant_is_bit_for_bit_the_pre_m7_model`.
+  - **ruff: was green, still is** (0.16.0 on `robust/`, as CI runs it).
+- **The checks now, on `profx`.**
+  - CI's test job, rebuilt (Python 3.14, `jax<0.12` → 0.11.1, numpy 2.5.5,
+    `ocpy@pb24`, `CI=true`, no data): **921 passed, 98 skipped**.
+  - CI's docs job, rebuilt (`docs/requirements.txt`, Python 3.14):
+    `sphinx -W --keep-going` exits 0 with no warning.
+  - `ocean14`, with the data: **1016 passed, 5 skipped** (run after the
+    last edit). Without `$OS_COLOR`, `$PAB_DATA_DIR` or the O25 checkout:
+    932 passed, 89 skipped (run before the docstring edits).
+  - Every M9 `--check` is identical: `accept`, `fit`, `run` and `ceilings`
+    O25 nadir, `fit_ztt_pb24_nadir`, `o25_nadir_inelastic_l23`, and
+    `reproduce_o25` (byte-identical). These are the six that step 8b could
+    not run on the Mac.
+  - `ruff check` and `ruff format --check` are clean on `robust` and
+    `design` with this machine's ruff (0.15.21).
+  - **Not run:** CI's Python 3.12 leg, and the real GitHub run. The fixes
+    are verified only in the rebuilt environments.
+- **The docs pass.**
+  - **New chapter `docs/model/o25_nadir.md`**, in the model toctree: the
+    form and the cubic in the sun; how it was fitted; a worked example on
+    the L23 fixture (outputs produced here); which space it lives in; the
+    PB24 and L23 scores with the per-sun figure; the inelastic composition
+    of step 8b and its L23 scores; the domain warnings; what it may not
+    claim; the reproduce commands; an API table.
+  - **Updated to point at it:**
+    - `model/forward.md`: the mode entry, and the `forward` =
+      `rrs_to_Rrs(rrs_forward)` exception;
+    - `model/overview.md`: the modes paragraph, a table row and the
+      toctree;
+    - `model/baselines.md`: a note separating the L23 refit from the
+      shipped model;
+    - `using/limitations.md`: a new section;
+    - `using/validation.md`: the separate gate;
+    - `index.md` and `references.md`: one paragraph and one line.
+  - **Stale facts fixed:**
+    - `reports/index.md`: the elastic report is version 1.3, 882 lines,
+      12 sections and 10 figures, with its three updates named;
+    - "seven" and "eight figures" → fourteen (`reports/index.md`,
+      `conf.py`);
+    - `api.rst`: the PB24 blurb said "No accuracy claim on this site
+      rests on PB24", and cited the wrong authors.
+- **For JXP.**
+  - **`.github/workflows/ci.yml` is edited** (the two install lines above,
+    with comments). Both are choices you may prefer to make differently:
+    merge ocpy's `pb24` into its main and drop the `@pb24`; or re-baseline
+    the four references on jax 0.12 and drop the bound.
+  - **`git add docs/model/o25_nadir.md`** (untracked).
+  - `docs/reports/report_rt_elastic_model.md` shows as modified. It is a
+    generated copy that `.gitignore` lists but git tracks, so every docs
+    build dirties it. Either commit the regenerated copy or untrack both
+    generated reports.
+  - Open, not from M9 (record §7d.9): `using/limitations.md` quotes the
+    elastic report's §5 with stale line numbers and lacks one M7
+    parenthetical; the chapters do not describe M7's and M8's changes to
+    `mode="ztt"`; five modules are missing from the API page.
+- No git command that changes state was run.

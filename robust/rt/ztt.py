@@ -561,7 +561,7 @@ def P_bb_from_phase(
 
     **M7 task 2: a Fournier–Forand mixture instead of Sullivan.** With
     ``use_ff=True`` *and* ``phase_params.ff_B`` set, the shape is
-    :func:`robust.rt.phase.P_bb_ff` -- for L23, its own two-component FF phase
+    ``robust.rt.phase.P_bb_ff`` -- for L23, its own two-component FF phase
     function -- in place of Sullivan's. Without ``ff_B`` it falls back to
     Sullivan **silently** (Q9): most callers have no component information. The
     switch is an explicit keyword, off by default, because the L23 loader now
@@ -1167,9 +1167,9 @@ def mu_infinity(bb_over_a, eta_bb, coeffs=None, *, box=None, out_range=None):
 # ---------------------------------------------------- the L23 refit (M7) --
 #: **"ZTT (L23 µ∞)"**: Equation (8)'s sixteen coefficients ``m1..m16`` refit to
 #: L23 (M7 task 3, ``rt_fit_ztt.md``; record §7b.7). The target was µ∞ from the
-#: asymptotic RTE eigenproblem (:mod:`robust.rt.asymptotic`) on every train-split
+#: asymptotic RTE eigenproblem (``robust.rt.asymptotic``) on every train-split
 #: (scene, λ). The fit is linear least squares on relative residuals. Held out:
-#: median |error| 0.21%, mean 0.31%. The eigen µ∞ itself reads ~1.3% high
+#: median absolute error 0.21%, mean 0.31%. The eigen µ∞ itself reads ~1.3% high
 #: against L23's profiles where those are asymptotic (Q13), a stated systematic.
 #: These are **not** the authors' unpublished 2018 coefficients. Regenerate with
 #: ``design/py/fit_ztt_l23.py``; ``design/ztt_l23/coefficients.json`` is the source.
@@ -1468,7 +1468,7 @@ def diffuse_fraction_pb24(theta_s_air_deg, wave: Float[Array, " wave"] | None = 
 #: is the source and ``--check`` keeps these honest. Equation (8)'s sixteen
 #: coefficients refit to the eigen µ∞ on PB24's own IOPs and FF pair (task 6's
 #: product), relative residuals, **no B_p term** (Q22): held out, median
-#: |error| 1.10% (L23's fit: 0.90% in the bulk but +48% beyond its clamp), with
+#: absolute error 1.10% (L23's fit: 0.90% in the bulk but +48% beyond its clamp), with
 #: the B_p trend the form cannot absorb left in (+1.7% at B_p < 0.003, −3.1%
 #: at > 0.03).
 MU_INF_PB24_COEFFS = (
@@ -1521,13 +1521,13 @@ ZTT_PB24_BOX = (
     -0.0017276344807632311,
 )
 
-#: Output guards, as M7's: the training range plus 5 × :data:`OUT_CLAMP_WIDTH`,
+#: Output guards (as M7's), i.e. the training range plus 5 × :data:`OUT_CLAMP_WIDTH`,
 #: µ∞ capped below 1.
 MU_INF_PB24_RANGE = (0.06568731709685627, 0.999)
 #: tuple: The same guard for ``M*_d``.
 MD_STAR_PB24_RANGE = (0.5188474099856758, 1.0579228041730246)
 
-#: The leak guard (as the Fresnel transfer's): the number and the digest
+#: The leak guard (as the Fresnel transfer's), i.e. the number and the digest
 #: (:func:`robust.rt.conventions.realisation_digest`) of the realisation ids
 #: every PB24 fit above was made on. A test checks they are the realisation
 #: split's training ids and nothing else.
@@ -1874,7 +1874,7 @@ PSI_KLU_PB24_NADIR_PSI_MIN = 130.0
 #: **Measured, and it fails its gate** (``design/ztt_pb24/nadir_metrics.md``;
 #: held out, suns 0–70°, all bands): Ψ_KLu runs 0.80 at ψ = 180° to 1.17 at
 #: 135.5° (TT's: 1.02 to 1.32) and reproduces PB24's KLu/a to 15.6% (median
-#: |dev|; TT's pair 20.3%), but ``rrs`` reads **11.00% median** where TT's
+#: absolute deviation; TT's pair 20.3%), but ``rrs`` reads **11.00% median** where TT's
 #: Ψ_KLu and f_L on the same 8a terms read 4.36% and Gordon 6.52%; on L23 it
 #: reads 11.8% rRMS against 2.90% for ``"l23"``. The measured K_Lu/K∞ is not
 #: IOP-independent -- at θs = 0 it falls from 1.00 at bb/a < 0.001 (TT's

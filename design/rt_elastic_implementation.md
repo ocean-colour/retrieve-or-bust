@@ -4452,6 +4452,51 @@ the Raman excitation is clamped.
 
 **Gate.** See the 2026-12-25 step 8b log in `rt_fit_o25_nadir.md` for what
 ran and what could not run on this machine.
+
+### 7d.9 Task 9: ready for a PR (2026-12-25, Fable 5.2)
+
+No model code or number changed. The work was the checks and the docs site.
+
+**The checks, as found.** CI on `fit-pb24` had been red on two jobs for the
+whole branch. Both were reproduced on `profx` in fresh environments built
+from the workflow's own install lines.
+
+| job | cause | fix |
+|---|---|---|
+| sphinx (`-W`) | 54 warnings from M7–M9 docstrings: prose with a colon on the first line of a `#:` comment (napoleon reads "type: description"), `\|error\|` read as a substitution, and roles pointing at modules that are not on the API page | the docstrings reworded at source; two families added to `nitpick_ignore_regex` in `docs/conf.py` (choice sets `{"a", "b"}`; shape strings that start with an ellipsis) |
+| pytest, 88 tests | `ocpy.hydrolight.pb24` is only on ocpy's `pb24` branch, and CI installs ocpy's main | the workflow installs `ocpy@pb24`, until that branch is merged |
+| pytest, 4 tests | CI installs the newest jax; 0.12.2 moves float32 results past the committed references' tolerances (6e-7 to 2e-5 relative), and 0.11.1 does not | the workflow installs `jax<0.12` |
+
+The four jax-sensitive tests are `test_kernel_jit_and_vmap`,
+`test_inelastic_default_regression_close_everywhere`,
+`test_nadir_matches_the_pre_task4_reference` and
+`test_tt2017_variant_is_bit_for_bit_the_pre_m7_model`. No tolerance or
+reference was changed.
+
+**The docs.** A new chapter, `docs/model/o25_nadir.md`, describes
+"O25 (PB24_nadir)": the form, the fit, a worked example on the L23 fixture,
+the PB24 and L23 scores, the inelastic composition of step 8b, the domain
+warnings and the limits. Pages updated to point at it and to stop describing
+three modes: `model/forward.md`, `model/overview.md`, `model/baselines.md`,
+`using/limitations.md`, `using/validation.md`, `index.md`, `references.md`,
+`reports/index.md` (the elastic report is version 1.3 with twelve sections
+and ten figures) and `api.rst` (the PB24 and O25 blurbs).
+
+**Left open.**
+
+- `docs/reports/report_rt_*.md` are generated on every build and listed in
+  `.gitignore`, but both are tracked, so a docs build dirties the tree.
+- `docs/using/limitations.md` quotes the elastic report's §5 "verbatim" with
+  line numbers 201–224. §5 is now at lines 242–268 and has gained one M7
+  parenthetical that the quote lacks.
+- Outside the pages listed above, the docs site still describes the model
+  as it was at M4–M5. M7's and M8's changes to `mode="ztt"` (the L23 refit,
+  then "ZTT (PB24_nadir)" as its default) are in the report's §9–§10 and
+  were not carried through the chapters. This pass covered the O25 model
+  only.
+- `robust.rt.asymptotic`, `robust.rt.phase`, `robust.rt.data.pb24_cache`,
+  `robust.rt.data.pb24_eigen` and `robust.pace.noise` are not on the API page.
+
 ## 8. Cross-cutting conventions (as implemented)
 
 ### 8.0 The frozen `forward` API (M5 task 15)

@@ -15,11 +15,11 @@ on ``(lambda, theta_s)``. A ``.mat`` sidecar labels every realisation with one
 of 12 optical water classes.
 
 **Where the numbers come from.** ``resolution="hyp"`` (the default) is served
-from the memory-mapped cache of :mod:`robust.rt.data.pb24_cache`
+from the memory-mapped cache of ``robust.rt.data.pb24_cache``
 (``cache_dir=`` overrides its location; the committed miniature
 ``robust/tests/files/pb24_cache_small.zip`` feeds the real loader in CI).
 ``resolution="olci"`` reads one file per realisation through
-:func:`ocpy.hydrolight.pb24.load_ds` (the OLCI set is not cached). Both go
+``ocpy.hydrolight.pb24.load_ds`` (the OLCI set is not cached). Both go
 through the same assembly code, so a sample means the same thing in both.
 ``reader=`` replaces the per-file reader (and forces the per-file path), which
 is how a test feeds the OLCI path without the data.
@@ -199,13 +199,13 @@ SUBDIR = ("SD", "v5")
 N_REALISATION = 5000
 
 #: Spectral resolutions, mapped to their file-name prefix (as in
-#: :data:`ocpy.hydrolight.pb24.RESOLUTIONS`).
+#: ``ocpy.hydrolight.pb24.RESOLUTIONS``).
 RESOLUTIONS = {
     "hyp": "SD_hyp_no_R_",
     "olci": "SD_OLCI_no_R_",
 }
 
-#: The default resolution: hyperspectral, from the cache (JXP's Q1/Q5).
+#: The default resolution, hyperspectral from the cache (JXP's Q1/Q5).
 DEFAULT_RESOLUTION = "hyp"
 
 #: The hyperspectral grid, 350-800 nm at 1 nm.
@@ -225,8 +225,8 @@ ANGLE_MODES = ("window", "shell", "all", "in_water_only")
 #: The modes whose samples are above-water geometries.
 AIR_ANGLE_MODES = ("window", "shell", "all")
 
-#: float: The critical angle for n = 1.34, degrees (48.27): in-water directions
-#: beyond it reach no above-water direction.
+#: float: The critical angle for n = 1.34 in degrees (48.27). In-water
+#: directions beyond it reach no above-water direction.
 CRITICAL_ANGLE = float(np.degrees(np.arcsin(1.0 / REFRACTIVE_INDEX)))
 
 #: float: The smallest in-water node of ``"in_water_only"`` -- the first node
@@ -243,7 +243,7 @@ B_P_EXPECTED = (0.0009, 0.045)
 #: U(0.01, 0.02). Its weight there is 0, so the value is inert.
 FF_B_NAP_FILL = 0.015
 
-#: float: The Fresnel check's tolerance (task 3 gate): ``|ratio - 1| <= 5%`` for
+#: float: The Fresnel check's tolerance (task 3 gate), ``|ratio - 1| <= 5%`` for
 #: ``theta_v_air <= ANGLE_WINDOW_MAX``.
 FRESNEL_TOLERANCE = 0.05
 
@@ -969,7 +969,7 @@ class _FileSource:
     """Realisations read one netCDF at a time (the OLCI path, or any ``reader``).
 
     ``reader(index, resolution) -> xarray.Dataset`` with the files' variable
-    names and dims; :func:`ocpy.hydrolight.pb24.load_ds` by default.
+    names and dims; ``ocpy.hydrolight.pb24.load_ds`` by default.
     """
 
     def __init__(self, resolution: str, reader=None, first: int = 1):
@@ -1187,10 +1187,10 @@ def load_batch(
         ``"hyp"`` (default; from the cache) or ``"olci"`` (per file).
     cache_dir : str or pathlib.Path, optional
         The hyperspectral cache; default
-        :func:`robust.rt.data.pb24_cache.default_cache_dir`.
+        ``robust.rt.data.pb24_cache.default_cache_dir``.
     reader : callable, optional
         ``(index, resolution) -> xarray.Dataset`` in the files' layout. Forces
-        the per-file path; default :func:`ocpy.hydrolight.pb24.load_ds` for
+        the per-file path; default ``ocpy.hydrolight.pb24.load_ds`` for
         ``"olci"``.
     check_fresnel : bool, optional
         Run the Fresnel check over every realisation read (default True) and
@@ -2213,7 +2213,7 @@ class NadirBatch:
     Notes
     -----
     Everything is float64. A subclass may add per-realisation fields; it
-    extends :meth:`_subset` so that :meth:`take` carries them.
+    extends ``_subset`` so that :meth:`take` carries them.
     """
 
     ids: np.ndarray
@@ -2316,7 +2316,7 @@ def load_nadir(cache, ids) -> NadirBatch:
 
     Parameters
     ----------
-    cache : robust.rt.data.pb24_cache.PB24Cache
+    cache : ``robust.rt.data.pb24_cache.PB24Cache``
         An open cache (the full one, or the committed miniature).
     ids : array_like of int
         Realisation ids, **ascending** (so that :meth:`NadirBatch.take` can
