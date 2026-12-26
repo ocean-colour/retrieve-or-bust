@@ -66,8 +66,11 @@ values are {data}`~robust.rt.hybrid.MODES`:
   sun. It is exactly {func}`robust.rt.o25.Rrs_o25_nadir` in `forward` and
   {func}`robust.rt.o25.rrs_o25_nadir` in `rrs_forward`, which are linked by
   the shipped downwelling Fresnel transfer, not the nadir constants. Analytic,
-  no emulator, elastic only, nadir only (θs ≤ 70°, warning otherwise). Held
+  no emulator, nadir only (θs ≤ 70°, warning otherwise). Held
   out on PB24 it reads 1.16% median in $R_{rs}$; the default is unchanged.
+  Since step 8b it accepts `inelastic=`: the fitted model stays elastic, and
+  the Raman and fluorescence terms are composed onto its $R_{rs}$ directly
+  (0.67% median on L23 against the full inelastic truth; θs > 60° warns).
 
 A `mode` outside that tuple raises rather than silently defaulting, because a
 typo'd mode returning the hybrid would corrupt a comparison table with no

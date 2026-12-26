@@ -835,6 +835,12 @@ the prompt doc's last log entries.
      *rrs* rows, two stated-but-unenforced checks, thin polynomial tests,
      dead code. The licence item is fixed; the published values remain in
      the git history of `baseline_node_tables.json` (commit `3530cea`).
+5. **Inelastic terms on this mode** (step 8b, record §7d.8, done).
+   `forward(mode="o25_nadir", inelastic=...)` now composes Raman and
+   fluorescence onto the model's *R*<sub>rs</sub>. On L23 it reads 0.67%
+   median against the full inelastic truth (ZTT's inelastic path: 2.57%).
+   It shares ZTT's limits below 400 nm, beyond 750 nm and above 60°
+   (`design/o25_nadir/inelastic_l23.md`).
 
 ## 12. Document map
 

@@ -30,8 +30,12 @@ PB24 by relative least squares with each G a cubic in ``cos θs_w``
 (:data:`O25_PB24_NADIR_LEGENDRE`, our coefficients, with provenance and the
 training digest). Smooth and differentiable in the IOPs and ``θs``.
 
-**Elastic only.** PB24 and L23 are fitted Raman-free here; inelastic
-corrections are applied separately (``rt_fit_pb24.md`` Q43).
+**Elastic only.** PB24 and L23 are fitted Raman-free here, and the
+functions in this module are elastic (``rt_fit_pb24.md`` Q43). Since
+``rt_fit_o25_nadir.md`` step 8b, :func:`robust.rt.hybrid.forward` composes
+the inelastic terms (Raman, chlorophyll and CDOM fluorescence) onto
+"O25 (PB24_nadir)" in ``Rrs`` when ``mode="o25_nadir"`` is given an
+``inelastic`` configuration.
 """
 
 from __future__ import annotations
@@ -83,6 +87,7 @@ __all__ = [  # noqa: RUF022  - grouped by role
     "o25_pb24_nadir_coefficients",
     "Rrs_o25_nadir",
     "rrs_o25_nadir",
+    "o25_nadir_Rrs_to_rrs",
 ]
 
 
@@ -1126,8 +1131,11 @@ def Rrs_o25_nadir(
     ``Rrs`` (the per-sun table it replaces: 1.163 / 3.77%), and 1.44% rRMS
     on L23 (``design/o25_nadir/acceptance_metrics.md``; M9 task 6).
 
-    **Elastic only.** Fitted on Raman-free PB24; inelastic corrections are
-    applied separately (``rt_fit_pb24.md`` Q43, ``rt_fit_o25_nadir.md`` Q14).
+    **Elastic only.** Fitted on Raman-free PB24 (``rt_fit_pb24.md`` Q43,
+    ``rt_fit_o25_nadir.md`` Q14). For the inelastic terms use
+    :func:`robust.rt.hybrid.forward` with ``mode="o25_nadir"`` and an
+    ``inelastic`` configuration (step 8b), which composes them onto this
+    function's output in ``Rrs``.
 
     Parameters
     ----------
@@ -1220,6 +1228,33 @@ def rrs_o25_nadir(
     in ``Rrs`` to 1.68% in ``rrs``).
     """
     Rrs = Rrs_o25_nadir(iops, phase_params, geometry, wave, coeffs=coeffs)
+    return o25_nadir_Rrs_to_rrs(Rrs, geometry, transfer=transfer)
+
+
+def o25_nadir_Rrs_to_rrs(Rrs, geometry, *, transfer=None):
+    """The surface transfer "O25 (PB24_nadir)" uses to go from ``Rrs`` to ``rrs``.
+
+    The single definition shared by :func:`rrs_o25_nadir` and by
+    :func:`robust.rt.hybrid.rrs_forward` when it composes the inelastic terms
+    onto this model in ``Rrs`` (``rt_fit_o25_nadir.md`` step 8b), so the
+    elastic and inelastic paths cannot diverge.
+
+    Parameters
+    ----------
+    Rrs : Array
+        Above-water reflectance, sr^-1.
+    geometry : robust.rt.types.Geometry
+        Passed to the transfer; ``geometry.diffuse_fraction`` is used when set.
+    transfer : robust.rt.conventions.TransferLike, optional
+        ``None`` (the default) is
+        :func:`robust.rt.conventions.default_fresnel_transfer` with
+        ``downwelling=True``.
+
+    Returns
+    -------
+    Array
+        ``rrs``, sr^-1, the shape of ``Rrs``.
+    """
     if transfer is None:
         transfer = conventions.default_fresnel_transfer(downwelling=True)
     return conventions.Rrs_to_rrs(Rrs, geometry=geometry, transfer=transfer)

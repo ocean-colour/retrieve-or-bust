@@ -5,7 +5,9 @@ One JAX function, differentiable end to end. The ``mode`` flag selects the analy
 backbone alone, the learned correction alone, or the hybrid, so the three options
 compare on identical splits rather than on separately prepared data. Since M9 a
 fourth, opt-in mode, ``"o25_nadir"``, selects the analytic nadir model
-"O25 (PB24_nadir)" (:mod:`robust.rt.o25`) on its own.
+"O25 (PB24_nadir)" (:mod:`robust.rt.o25`) on its own; since
+``rt_fit_o25_nadir.md`` step 8b it accepts ``inelastic`` too, composed in
+``Rrs`` (see :func:`rrs_forward`).
 
 This module owns the only signature the rest of the world should depend on. The
 inversion is out of scope (design §1), but it is the caller this interface is shaped
@@ -69,6 +71,7 @@ __all__ = [  # noqa: RUF022  - grouped by role
     "forward",
     "rrs_forward",
     "DomainWarning",
+    "INELASTIC_THETA_S_MAX",
 ]
 
 #: The three comparable configurations (design §4.5), and since M9 the opt-in
@@ -219,9 +222,29 @@ def rrs_forward(
           1.71% in ``rrs``, held out; record §7d.6). Analytic and opt-in;
           takes no emulator (``emulator``, ``check_domain`` and
           ``on_out_of_domain`` are ignored, as for ``'ztt'``); nadir only,
-          θs ≤ 70°, warning otherwise; elastic only (``inelastic`` must be
-          ``None``). Its ``rrs`` comes through the shipped downwelling
-          Fresnel transfer, not the nadir constants -- see :func:`forward`.
+          θs ≤ 70°, warning otherwise. Its ``rrs`` comes through the
+          shipped downwelling Fresnel transfer, not the nadir constants --
+          see :func:`forward`.
+
+          **With** ``inelastic`` (step 8b, ``rt_fit_o25_nadir.md``
+          IQ1-IQ6): the fitted model stays elastic, and the inelastic terms
+          are composed onto its ``Rrs`` directly, with no transfer round
+          trip -- ``Rrs_o25 × f_R + φ_C K_fl (1 + δ_F) [+ scale K_cdom]`` --
+          and the result goes through the same O25 transfer to ``rrs``.
+          ``corrections`` behaves as for ``'ztt'`` (the trained heads by
+          default). On L23 (scene_test, nadir, θs 0/30/60°, against the
+          full Raman + fluorescence truth) this reads 0.67% median.
+          ``inelastic=None``, or every process off, returns exactly the
+          elastic result. Limits of the inelastic terms, shared with
+          ``'ztt'`` and documented rather than warned: **below 400 nm**
+          the Raman excitation (≈ 313 nm for 350 nm) leaves the IOP grid
+          and is clamped (:data:`~robust.rt.conventions.RAMAN_WAVE_MIN_OFFICIAL`;
+          3.4% median at 350-400 nm on L23, against 0.9% for O25 with the
+          true terms); **beyond 750 nm** the packaged Ed
+          (:mod:`robust.rt.ed`) clamps, and no inelastic truth exists. A
+          concrete ``theta_s`` above :data:`INELASTIC_THETA_S_MAX` (60°)
+          raises :class:`DomainWarning` when a process is on: the packaged
+          sky clamps there and the heads were trained at 0/30/60° only.
     inelastic : robust.rt.types.Inelastic, optional
         Configuration of the inelastic processes (Raman scattering, chlorophyll
         fluorescence — inelastic design §3). ``None`` (the default) is the
@@ -290,39 +313,15 @@ def rrs_forward(
             f"forward: on_out_of_domain must be one of {OUT_OF_DOMAIN_POLICIES}; "
             f"got {on_out_of_domain!r}"
         )
+    _check_inelastic_inputs(mode, iops, inelastic)
     if mode == "o25_nadir":
-        _check_o25_elastic(inelastic)
-        return _o25.rrs_o25_nadir(iops, phase_params, geometry, wave)
-    if inelastic is not None:
-        if mode == "emulator":
-            raise ValueError(
-                "forward: mode='emulator' returns the learned correction term "
-                "alone (a term, not a model — see the module docstring); the "
-                "inelastic composition applies to a model output. Use "
-                "mode='ztt' or mode='hybrid' with inelastic, or "
-                "inelastic=None with mode='emulator'"
-            )
-        if inelastic.fluorescence and iops.a_ph is None:
-            # The kernel raises the same requirement; checking here fails
-            # fast — before the emulator loads — where the M0/M1 guard sat.
-            raise ValueError(
-                "forward: Inelastic.fluorescence requires IOPs.a_ph — the "
-                "fluorescence source term is b_F = phi_C * a_ph, and bulk "
-                "absorption cannot stand in for the phytoplankton component. "
-                "Provide a_ph (e.g. IOPs.from_total_bb(..., a_ph=...)) or "
-                "use Inelastic(fluorescence=False)"
-            )
-        if inelastic.cdom_fl is not None and iops.a_cdom is None:
-            # Same fail-fast as the a_ph guard above: the CDOM-fluorescence
-            # source term is proportional to a_cdom (CDOM design §2), and bulk
-            # absorption cannot stand in for the CDOM component.
-            raise ValueError(
-                "forward: Inelastic.cdom_fl requires IOPs.a_cdom — the "
-                "CDOM-fluorescence source term is proportional to a_cdom, "
-                "and bulk absorption cannot stand in for the CDOM component. "
-                "Provide a_cdom (e.g. IOPs.from_total_bb(..., a_cdom=...)) "
-                "or use Inelastic(cdom_fl=None)"
-            )
+        if not _inelastic_active(inelastic):
+            # The elastic path, unchanged since step 6b (same call, same bits).
+            return _o25.rrs_o25_nadir(iops, phase_params, geometry, wave)
+        # Composed in Rrs, where O25 is defined, then through O25's own
+        # transfer -- the one rrs_o25_nadir uses (step 8b).
+        Rrs = _o25_nadir_Rrs(iops, phase_params, geometry, wave, inelastic, corrections)
+        return _o25.o25_nadir_Rrs_to_rrs(Rrs, geometry)
 
     heads = None
     if inelastic is not None and (inelastic.raman or inelastic.fluorescence):
@@ -354,46 +353,112 @@ def rrs_forward(
     return _apply_inelastic(rrs_ztt + delta_rrs, iops, geometry, wave, inelastic, heads)
 
 
-def _check_o25_elastic(inelastic) -> None:
-    """``ValueError`` unless ``inelastic is None``: "O25 (PB24_nadir)" is
-    fitted on Raman-free PB24 and composes no inelastic term
-    (``rt_fit_o25_nadir.md`` Q14)."""
-    if inelastic is not None:
+def _check_inelastic_inputs(mode, iops, inelastic) -> None:
+    """Fail fast on an ``inelastic`` configuration the inputs cannot honour.
+
+    Shared by every mode that composes the inelastic terms (``"ztt"``,
+    ``"hybrid"``, and since ``rt_fit_o25_nadir.md`` step 8b ``"o25_nadir"``).
+    Runs before the emulator or the correction heads load.
+    """
+    if inelastic is None:
+        return
+    if mode == "emulator":
         raise ValueError(
-            "forward: mode='o25_nadir' is elastic only (fitted on Raman-free "
-            "PB24); apply inelastic corrections separately, or use mode='ztt' "
-            "or mode='hybrid' with inelastic"
+            "forward: mode='emulator' returns the learned correction term "
+            "alone (a term, not a model — see the module docstring); the "
+            "inelastic composition applies to a model output. Use "
+            "mode='ztt', mode='hybrid' or mode='o25_nadir' with inelastic, "
+            "or inelastic=None with mode='emulator'"
+        )
+    if inelastic.fluorescence and iops.a_ph is None:
+        # The kernel raises the same requirement; checking here fails
+        # fast — before the emulator loads — where the M0/M1 guard sat.
+        raise ValueError(
+            "forward: Inelastic.fluorescence requires IOPs.a_ph — the "
+            "fluorescence source term is b_F = phi_C * a_ph, and bulk "
+            "absorption cannot stand in for the phytoplankton component. "
+            "Provide a_ph (e.g. IOPs.from_total_bb(..., a_ph=...)) or "
+            "use Inelastic(fluorescence=False)"
+        )
+    if inelastic.cdom_fl is not None and iops.a_cdom is None:
+        # Same fail-fast as the a_ph guard above: the CDOM-fluorescence
+        # source term is proportional to a_cdom (CDOM design §2), and bulk
+        # absorption cannot stand in for the CDOM component.
+        raise ValueError(
+            "forward: Inelastic.cdom_fl requires IOPs.a_cdom — the "
+            "CDOM-fluorescence source term is proportional to a_cdom, "
+            "and bulk absorption cannot stand in for the CDOM component. "
+            "Provide a_cdom (e.g. IOPs.from_total_bb(..., a_cdom=...)) "
+            "or use Inelastic(cdom_fl=None)"
         )
 
 
-def _apply_inelastic(rrs, iops, geometry, wave, inelastic, heads=None):
-    """Compose the inelastic processes onto an elastic ``rrs`` (design §2).
-
-    The composition law is written in ``Rrs`` space —
-    ``Rrs_total = (Rrs_ZTT + ΔRrs) × f_R + Rrs_fl + Rrs_cdom`` — so the
-    elastic ``rrs`` is converted up, composed (Raman multiplies, fluorescence
-    adds ``phi_C * K_fl (1 + δ_F)``, CDOM fluorescence adds
-    ``scale * K_cdom`` — CDOM design §2), and converted back. ``forward``'s
-    final ``rrs_to_Rrs`` then undoes the round trip exactly (algebraically;
-    at ULP level in float — which is why the ``inelastic=None`` and all-off
-    branches return the *same object* untouched: the elastic path stays
-    bit-identical by construction, never by cancellation. Notebook 1 §4
-    measured what that round trip does to bits.)
-
-    ``heads`` (resolved by the caller — :func:`_resolve_corrections`)
-    carries the M3 learned corrections; a ``None`` container or a ``None``
-    field means that term stays purely analytic (``f_R = f_phys``,
-    ``δ_F = 0``) — by *omission* of the correction arithmetic, not by
-    multiplying with a computed zero.
-    """
-    # cdom_fl counts as an active process here: without it, a caller setting
-    # cdom_fl alone (raman=False, fluorescence=False) would silently get the
-    # untouched elastic rrs back — a missing term, not a style nit (M5 task 5).
-    if inelastic is None or not (
+def _inelastic_active(inelastic) -> bool:
+    """Whether any inelastic process is on (``cdom_fl`` counts: M5 task 5)."""
+    return inelastic is not None and (
         inelastic.raman or inelastic.fluorescence or inelastic.cdom_fl is not None
-    ):
-        return rrs
-    result = conventions.rrs_to_Rrs(rrs)
+    )
+
+
+#: Solar zenith (degrees) above which the inelastic terms are extrapolated:
+#: the packaged sky (:data:`robust.rt.ed.ZENITH_ANCHORS`) clamps to its last
+#: anchor and the δ_R/δ_F heads were trained at 0/30/60° only.
+INELASTIC_THETA_S_MAX = 60.0
+
+
+def _warn_inelastic_sky(geometry) -> None:
+    """:class:`DomainWarning` when a *concrete* ``theta_s`` exceeds
+    :data:`INELASTIC_THETA_S_MAX` (``rt_fit_o25_nadir.md`` IQ3 (a)).
+
+    Traced angles cannot be inspected and pass silently, as in
+    :func:`robust.rt.o25._warn_outside_nadir_domain`.
+    """
+    theta_s = geometry.theta_s
+    if isinstance(theta_s, jax.core.Tracer) or not jnp.size(theta_s):
+        return
+    worst = float(jnp.max(jnp.asarray(theta_s)))
+    if worst > INELASTIC_THETA_S_MAX:
+        warnings.warn(
+            f"forward: the inelastic terms are calibrated for θs ≤ "
+            f"{INELASTIC_THETA_S_MAX:g}°; geometry.theta_s reaches {worst:g}°. "
+            "The packaged sky (robust.rt.ed, anchors 0/30/60°) clamps to 60° "
+            "and the δ_R/δ_F correction heads were trained at 0/30/60° only, "
+            "so the Raman and fluorescence terms are extrapolated there.",
+            DomainWarning,
+            stacklevel=4,
+        )
+
+
+def _o25_nadir_Rrs(iops, phase_params, geometry, wave, inelastic, corrections):
+    """``Rrs`` of ``mode="o25_nadir"``: the model, with the inelastic terms
+    composed in ``Rrs`` when any is on (``rt_fit_o25_nadir.md`` step 8b).
+
+    With ``inelastic=None`` or every process off this is exactly
+    :func:`robust.rt.o25.Rrs_o25_nadir`'s result object.
+    """
+    Rrs = _o25.Rrs_o25_nadir(iops, phase_params, geometry, wave)
+    if not _inelastic_active(inelastic):
+        return Rrs
+    _warn_inelastic_sky(geometry)
+    heads = None
+    if inelastic.raman or inelastic.fluorescence:
+        heads = _resolve_corrections(corrections)
+    return _apply_inelastic_Rrs(Rrs, iops, geometry, wave, inelastic, heads)
+
+
+def _apply_inelastic_Rrs(Rrs, iops, geometry, wave, inelastic, heads=None):
+    """Compose the inelastic processes onto an elastic ``Rrs`` (design §2).
+
+    ``Rrs × f_R + φ_C K_fl (1 + δ_F) + scale K_cdom``, in ``Rrs`` with no
+    surface transfer: the law :func:`_apply_inelastic` applies between its
+    two conversions, and what ``mode="o25_nadir"`` uses directly, since O25 is
+    defined above the surface (``rt_fit_o25_nadir.md`` step 8b).
+
+    Returns ``Rrs`` itself, untouched, when no process is on.
+    """
+    if not _inelastic_active(inelastic):
+        return Rrs
+    result = Rrs
     if inelastic.raman:
         f_r = _inelastic.raman_factor(iops, geometry, wave)
         if heads is not None and heads.raman is not None:
@@ -424,6 +489,39 @@ def _apply_inelastic(rrs, iops, geometry, wave, inelastic, heads=None):
         # contribution — an absent/untrained head is (1 + 0) = 1 (CFQ3).
         k_cdom = _cdom_fl.cdom_kernel(iops, geometry, wave)
         result = result + jnp.asarray(inelastic.cdom_fl.scale)[..., None] * k_cdom
+    return result
+
+
+def _apply_inelastic(rrs, iops, geometry, wave, inelastic, heads=None):
+    """Compose the inelastic processes onto an elastic ``rrs`` (design §2).
+
+    The composition law is written in ``Rrs`` space —
+    ``Rrs_total = (Rrs_ZTT + ΔRrs) × f_R + Rrs_fl + Rrs_cdom`` — so the
+    elastic ``rrs`` is converted up, composed (Raman multiplies, fluorescence
+    adds ``phi_C * K_fl (1 + δ_F)``, CDOM fluorescence adds
+    ``scale * K_cdom`` — CDOM design §2), and converted back. ``forward``'s
+    final ``rrs_to_Rrs`` then undoes the round trip exactly (algebraically;
+    at ULP level in float — which is why the ``inelastic=None`` and all-off
+    branches return the *same object* untouched: the elastic path stays
+    bit-identical by construction, never by cancellation. Notebook 1 §4
+    measured what that round trip does to bits.)
+
+    ``heads`` (resolved by the caller — :func:`_resolve_corrections`)
+    carries the M3 learned corrections; a ``None`` container or a ``None``
+    field means that term stays purely analytic (``f_R = f_phys``,
+    ``δ_F = 0``) — by *omission* of the correction arithmetic, not by
+    multiplying with a computed zero.
+    """
+    # cdom_fl counts as an active process here: without it, a caller setting
+    # cdom_fl alone (raman=False, fluorescence=False) would silently get the
+    # untouched elastic rrs back — a missing term, not a style nit (M5 task 5).
+    if not _inelastic_active(inelastic):
+        return rrs
+    # The law itself lives in _apply_inelastic_Rrs (shared with o25_nadir
+    # since step 8b); the arithmetic and its order are unchanged.
+    result = _apply_inelastic_Rrs(
+        conventions.rrs_to_Rrs(rrs), iops, geometry, wave, inelastic, heads
+    )
     return conventions.Rrs_to_rrs(result)
 
 
@@ -452,7 +550,8 @@ check_domain, on_out_of_domain
         As :func:`rrs_forward`. In particular ``inelastic=None`` (the default)
         is the elastic model, bit-identical by construction to the
         pre-extension output; an instance composes the analytic Raman factor
-        and/or the ``phi_C``-linear fluorescence term (M2) onto it.
+        and/or the ``phi_C``-linear fluorescence term (M2) onto it — for
+        ``mode='o25_nadir'`` too since step 8b.
 
     Returns
     -------
@@ -476,11 +575,15 @@ check_domain, on_out_of_domain
     per-field derivatives, which is the shape the future inversion wants.
 
     **``mode='o25_nadir'`` returns the model's own ``Rrs``**,
-    :func:`robust.rt.o25.Rrs_o25_nadir`, bit for bit. O25 is defined and fitted
+    :func:`robust.rt.o25.Rrs_o25_nadir`, bit for bit when ``inelastic`` is
+    ``None``; with ``inelastic`` the terms are composed onto that ``Rrs``
+    directly (step 8b). O25 is defined and fitted
     above the surface, so routing it through ``rrs`` and back with the nadir
     constants would add a transfer error that is not the model's. For this
     mode alone, ``forward`` and :func:`rrs_forward` are related by the shipped
-    downwelling Fresnel transfer, not by :func:`~robust.rt.conventions.rrs_to_Rrs`.
+    downwelling Fresnel transfer (:func:`robust.rt.o25.o25_nadir_Rrs_to_rrs`),
+    not by :func:`~robust.rt.conventions.rrs_to_Rrs`, with or without
+    ``inelastic``.
     """
     if mode == "o25_nadir":
         if on_out_of_domain not in OUT_OF_DOMAIN_POLICIES:
@@ -488,8 +591,10 @@ check_domain, on_out_of_domain
                 f"forward: on_out_of_domain must be one of {OUT_OF_DOMAIN_POLICIES}; "
                 f"got {on_out_of_domain!r}"
             )
-        _check_o25_elastic(inelastic)
-        return _o25.Rrs_o25_nadir(iops, phase_params, geometry, wave)
+        _check_inelastic_inputs(mode, iops, inelastic)
+        return _o25_nadir_Rrs(
+            iops, phase_params, geometry, wave, inelastic, corrections
+        )
     return conventions.rrs_to_Rrs(
         rrs_forward(
             iops,

@@ -331,6 +331,126 @@ least-squares fit, w<sub>i</sub> on point i (one realisation at one band):
    emulator retrain on the surviving backbone, the PACE noise outside
    400–699 nm (Q23 (c)), and anything task 6 left open.
 
+8. **Inelastic RT.** Before completing our work, I wish to be certain I can run the new `o25_nadir` model with the inelastic RT included.  Please examine the code and 
+discuss with me.  Put your findings in `Q&A/Inelastic RT` and ask any questions that
+you have.
+Use Opus 5.6. Log your work.
+
+8b. **Step 8b — Wire the inelastic terms into `mode="o25_nadir"`.**
+   *Written 2026-12-25 (Claude Opus 5.5) from JXP's answers to IQ1–IQ6
+   (Q&A/Inelastic RT). Read that section, its measured table, and the task 8
+   log first.*
+
+   **What changes.** Q14 is reversed for `forward` only (IQ1 (b)). The
+   fitted model stays elastic: `Rrs_o25_nadir` and its docstring's "elastic
+   only" about the fit are unchanged. `forward` gains the composition.
+
+   - **`robust/rt/hybrid.py`.**
+     - Remove `_check_o25_elastic` and its two calls.
+     - Run the `a_ph` / `a_cdom` fail-fast checks and
+       `_resolve_corrections` for `mode="o25_nadir"` exactly as for `"ztt"`.
+       `corrections=None` loads the trained δ_R/δ_F heads, and
+       `corrections=False` gives the analytic terms only (IQ2).
+     - Add a `Rrs`-space twin of `_apply_inelastic`, e.g.
+       `_apply_inelastic_Rrs(Rrs, iops, geometry, wave, inelastic, heads)`,
+       that applies `Rrs × f_R + φ_C K_fl (1 + δ_F) [+ scale K_cdom]` with no
+       transfer round trip.
+     - Refactor `_apply_inelastic` to call the twin between its two
+       conversions. Its existing behaviour, including returning the
+       *same object* when `inelastic is None` or every process is off, must
+       stay bit-identical: the existing inelastic pins must not move.
+     - `forward(mode="o25_nadir", inelastic=...)` returns
+       `_apply_inelastic_Rrs(o25.Rrs_o25_nadir(...), ...)`.
+       `rrs_forward(mode="o25_nadir", inelastic=...)` composes in `Rrs` the
+       same way, then converts with O25's own transfer: the same call
+       `rrs_o25_nadir` makes (`conventions.default_fresnel_transfer(
+       downwelling=True)`, using `geometry.diffuse_fraction` when it is set).
+       Put that transfer in one helper so the elastic and inelastic paths
+       cannot diverge.
+     - With `inelastic=None` both entry points return exactly what they
+       return today, the same object, bit for bit.
+   - **Domain warning (IQ3 (a)).** When an inelastic process is on and a
+     concrete `theta_s` > 60°, raise a
+     `conventions.DomainWarning`. The message says that the packaged sky
+     (`ed.ZENITH_ANCHORS`) clamps to 60° and that the δ_R/δ_F heads were
+     trained at 0/30/60° only. Skip it for traced angles, as
+     `o25._warn_outside_nadir_domain` does. The existing > 70° and θv
+     warnings stay.
+   - **Documentation only (IQ4).** No warning for 350–400 nm or 750–800 nm.
+     Document both ranges on the mode in `rrs_forward`'s docstring:
+     - below 400 nm the Raman excitation leaves the IOP grid and is clamped
+       (`RAMAN_WAVE_MIN_OFFICIAL`); on L23 this gives 3.36% median at
+       350–400 nm against 0.93% for the oracle;
+     - beyond 750 nm the packaged Ed clamps;
+     - both limits are shared with ZTT.
+
+     Update the module docstring and `forward`'s Notes to match.
+   - **Tests (IQ5)** in `robust/tests/test_o25_pb24_nadir.py`, or a new
+     `test_o25_nadir_inelastic.py`. Use the committed L23 inelastic fixture
+     (`robust/tests/files/l23_inelastic_fixture.npz`, via
+     `l23.inelastic_npz_reader`, as `test_l23_inelastic_data.py` does), so
+     the tests run without `$OS_COLOR`:
+     1. `forward(mode="o25_nadir", inelastic=Inelastic(), corrections=heads)`
+        equals the hand composition (`Rrs_o25_nadir × f_R + 0.02 × K_fl ×
+        (1 + δ_F)`) to 1e-12 in float64. Repeat with `corrections=False`,
+        and with `cdom_fl=CDOMFl(...)` on.
+     2. `inelastic=None` returns the elastic result unchanged, bit for bit,
+        for both `forward` and `rrs_forward`. `Inelastic(raman=False,
+        fluorescence=False)` does the same.
+     3. `rrs_forward(...)` equals O25's transfer applied to `forward(...)`.
+     4. Float64 gradients against finite differences in `phi_C`, `a`,
+        `bb_w`, `bb_p`, `a_ph` and `theta_s`.
+     5. The θs > 60° `DomainWarning` fires with inelastic on and does not
+        fire with `inelastic=None`. It is silent under `jit`.
+     6. `ValueError` for `fluorescence=True` without `a_ph`, as for `"ztt"`.
+     7. The test that pinned the old `ValueError` for
+        `mode="o25_nadir", inelastic=...` (step 6b) is replaced, not
+        deleted silently; say so in the log.
+   - **The L23 number (IQ5).** A short script
+     `design/py/o25_nadir_inelastic_l23.py` with `--check` writes
+     `design/o25_nadir/inelastic_l23.md` (and a CSV). It scores through
+     the **package** `forward` (not a hand composition) on the full L23
+     inelastic batch, `make_splits` scene_test, float64, against X4, and
+     reports:
+     - the pooled median / rRMS;
+     - the median at each sun (0/30/60°);
+     - each band block (350–400, 400–500, 500–600, 600–650, 650–700,
+       700–750 nm);
+     - 400–750 nm alone;
+     - the same rows for ZTT's inelastic `forward`, the oracle (O25 + the
+       true X2/X1 and X4 − X2 terms), and O25 against X2.
+
+     *Prediction, written into the report before the run* (task 8's scratch
+     measurement, which composed by hand): 0.67% median and 2.62% rRMS
+     pooled; 0.47 / 0.51 / 1.42% at 0 / 30 / 60°; 0.58 / 1.33% over
+     400–750 nm; ZTT 2.57 / 4.69%; oracle 0.60 / 1.42%. Any difference
+     larger than the last printed digit is explained in the log before
+     anything else.
+     The task 8 scratch script is
+     `/private/tmp/claude-501/-Users-xavier-Oceanography-python-retrieve-or-bust/dd5bfe8f-310e-4ed9-9b18-a72ea36761ee/scratchpad/o25_inelastic_probe.py`.
+     It may be gone; the script is rebuilt from the description above
+     regardless.
+   - **Docs and record (IQ6).**
+     - `docs/model/forward.md` gets one line: `o25_nadir` accepts
+       `inelastic`, composed in `Rrs`.
+     - Record §7d.8 "Step 8b as built" in
+       `design/rt_elastic_implementation.md`, and §8.0 if the frozen
+       `forward` contract is described there.
+     - Report §11's hand-off gets one sentence noting that inelastic is now
+       available on this mode.
+   - **Gate.**
+     - The full suite is green with and without `$OS_COLOR`,
+       `$PAB_DATA_DIR` and the O25 checkout.
+     - Every existing pinned number is unchanged, including the inelastic
+       `ztt`/`hybrid` hashes and the O25 elastic pins.
+     - Every M9 `--check` is identical, and the new script's `--check` is
+       byte-identical.
+     - `ruff check` and `ruff format --check` are clean on `robust` and
+       `design`.
+     - No number is tuned to pass; a FAIL is stated plainly.
+   - Log the work under Logs. JXP runs all git.
+   Use Opus.
+
 ## Weighting scheme
 
 *Written 2026-12-05 (Claude Fable 5.2) in answer to Q7. The equations are
@@ -448,6 +568,160 @@ to a water range, and equal total weight per band or per water class. A fit
 to the median itself (least absolute relative error) is not closed form.
 
 ## Q&A
+
+### Inelastic RT
+
+*Task 8, Claude Opus 5.5, 2026-12-25. The prompt asked for Opus 5.6; this
+session ran on Opus 5.5. Code read, one scratch measurement, no package
+code changed. Answer inline under each **JXP:** line.*
+
+**Short answer: not today, but it is a small change and the physics already
+fits.** `forward(mode="o25_nadir", inelastic=...)` and the matching
+`rrs_forward` call raise `ValueError` on purpose (`hybrid._check_o25_elastic`,
+added in step 6b to enforce Q14). Nothing else stands in the way.
+Composing the shipped inelastic terms onto O25 by hand already works, and on
+L23 it reads **0.67% median** against the full inelastic truth, compared
+with 2.57% for ZTT's existing inelastic path.
+
+**What the code does today.**
+
+- `hybrid._apply_inelastic` takes an elastic `rrs`, converts it to `Rrs`
+  with the nadir Lee constants, and applies the composition law (inelastic
+  design §2): `Rrs_total = Rrs_elastic × f_R + φ_C K_fl (1 + δ_F) [+ scale ×
+  K_cdom]`. It then converts back to `rrs`, and `forward` converts up once
+  more.
+- None of the inelastic terms reads the elastic backbone:
+  - `inelastic.raman_factor` is a self-normalising ratio, (R_E + R_Raman)/R_E,
+    built from the IOPs and the packaged sky.
+  - `fluorescence_kernel` and `cdom_fl.cdom_kernel` are additive and
+    absolute.
+  - The δ_R / δ_F heads take IOP, θs and λ features only; nothing from ZTT.
+  - So swapping ZTT for O25 as the elastic term is legitimate. The δ_R head
+    was trained against the truth ratio X2/X1 of L23, which does not depend
+    on the model.
+- O25 is defined in `Rrs`, so it composes in `Rrs` directly, with no transfer
+  round trip. Routing `Rrs_o25_nadir` through `Rrs_to_rrs` →
+  `_apply_inelastic` → `rrs_to_Rrs` gives the same answer to 9e-16
+  (measured below), so either wiring is exact.
+- Both models are nadir: L23, the truth the inelastic terms are validated
+  on, is nadir-only, and so is O25 (PB24_nadir).
+
+**Measured** (scratch script, not committed:
+`/private/tmp/claude-501/-Users-xavier-Oceanography-python-retrieve-or-bust/dd5bfe8f-310e-4ed9-9b18-a72ea36761ee/scratchpad/o25_inelastic_probe.py`;
+float64; L23 inelastic batch, `make_splits` scene_test, 1,992 samples,
+81 bands 350–750 nm, θs = 0/30/60°; the shipped δ_R/δ_F heads were trained
+on scene_train, so this is held out by scene but in the heads' own
+distribution):
+
+| model | truth | median % | rRMS % | 0° / 30° / 60° median % |
+|---|---|---|---|---|
+| O25 elastic | X1 (elastic) | 0.62 | 1.44 | 0.43 / 0.50 / 1.48 |
+| ZTT elastic | X1 | 2.47 | 4.30 | 1.53 / 2.85 / 3.38 |
+| O25 × f_R (heads) | X2 (+Raman) | 0.69 | 2.63 | 0.46 / 0.54 / 1.55 |
+| **O25 + Raman + fl (heads)** | **X4 (+Raman +fl)** | **0.67** | **2.62** | 0.47 / 0.51 / 1.42 |
+| O25 + Raman + fl (analytic only) | X4 | 1.38 | 4.19 | 3.50 / 1.11 / 1.12 |
+| ZTT `forward(inelastic=Inelastic())` | X4 | 2.57 | 4.69 | 1.72 / 3.18 / 2.83 |
+| O25 + the *true* inelastic terms | X4 | 0.60 | 1.42 | 0.42 / 0.48 / 1.38 |
+| O25 elastic, inelastic ignored | X4 | 10.52 | 16.01 | 12.95 / 9.68 / 9.93 |
+
+- The O25 elastic row reproduces task 6's L23 figure (1.44% rRMS).
+- Leaving out the inelastic terms costs 10.5% median against X4, so for
+  real water they are not optional.
+- With the trained heads, O25 + inelastic (0.67%) is close to the oracle
+  that uses the true inelastic terms (0.60%). The inelastic terms add almost
+  no error of their own.
+- **The rRMS rise (1.44 → 2.62%) is all in 350–400 nm.** By band block,
+  median / rRMS %:
+
+  | | 350–400 | 400–500 | 500–600 | 600–650 | 650–700 | 700–750 |
+  |---|---|---|---|---|---|---|
+  | O25 + inelastic (heads) vs X4 | 3.36 / 6.56 | 1.01 / 2.01 | 0.43 / 0.69 | 0.58 / 0.95 | 0.49 / 0.92 | 0.57 / 1.25 |
+  | oracle vs X4 | 0.93 / 1.93 | 1.01 / 2.01 | 0.42 / 0.66 | 0.58 / 0.97 | 0.46 / 0.89 | 0.59 / 1.28 |
+
+  f_R(heads) against the true f_R has a 6.86% rRMS at 350–400 nm and
+  0.14–0.18% in every block above 400. Below 400 nm the Raman excitation
+  wavelength (≈ 313 nm for a 350 nm emission) is outside the IOP grid, and
+  `interp_spectrum` clamps it to the 350 nm values. This is the documented
+  `RAMAN_WAVE_MIN_OFFICIAL = 400` caveat, not something O25 introduces; ZTT
+  shows the same 350–400 nm error (3.80 / 6.89%).
+
+**Domain gaps between the two models** (from the code; not measured):
+
+1. **θs 60–70°.** O25 is fitted and gated to 70°. The packaged sky
+   (`ed.ZENITH_ANCHORS` = 0/30/60) clamps Ed to the 60° spectrum above 60°,
+   and the heads were trained only at 0/30/60°, so cos θs extrapolates. No
+   inelastic truth exists above 60°.
+2. **750–800 nm.** O25 covers PB24's 350–800 nm. Ed is packaged to 750 nm
+   and clamps beyond it, and L23 offers no inelastic truth past 750 nm.
+   Raman there is driven by excitation near 590–630 nm, which is in range,
+   but Ed(λ) in the ratio's denominator is clamped.
+3. **Below 400 nm.** As measured above: the Raman excitation leaves the
+   grid. For a PACE spectrum (OCI starts near 340 nm), the inputs would need
+   to extend to ≈ 300 nm, or the error accepted.
+4. **The sky.** Ed is L23/HydroLight's. `Geometry.Ed` is the seam for a
+   PACE solar spectrum (design DQ5); unchanged by this.
+5. **`rrs`.** For this mode `rrs_forward` uses O25's downwelling Fresnel
+   transfer, not the Lee constants `_apply_inelastic` assumes internally.
+   Composing in `Rrs` first and converting afterwards keeps that
+   inconsistency out. The fluorescence kernel's own internal `rrs_to_Rrs`
+   (Lee, A = 0.52, B = 1.7) is part of its calibration and is left alone.
+
+**Questions.**
+
+**IQ1. Reverse Q14 for `forward`?** Q14 said "stay elastic". The fitted
+model *is* elastic, and that stays true. The question is whether `forward`
+should compose the inelastic terms onto it. Options: (a) keep the
+`ValueError` and compose by hand; (b) wire it: `forward(mode="o25_nadir",
+inelastic=Inelastic(...))` returns `Rrs_o25_nadir × f_R + φ_C K_fl (1 + δ_F)
+[+ scale K_cdom]`, composed in `Rrs`, and `rrs_forward` converts that with
+O25's own transfer. `inelastic=None` keeps returning the existing object
+untouched, so nothing pinned moves. Recommendation: **(b)**. It is about 20
+lines in `hybrid.py` (a `Rrs`-space twin of `_apply_inelastic`), and the
+`a_ph` / `a_cdom` / `corrections` handling is reused as it is.
+
+**JXP:** Yes, wire it (b)
+
+**IQ2. Corrections default.** For `mode="ztt"`, `corrections=None` loads the
+trained δ_R/δ_F heads. Recommendation: **the same for O25**, since the heads
+halve the error at 0° (analytic only: 3.50% median; heads: 0.47%), and
+`corrections=False` stays available for analytic-only use.
+
+**JXP:** Yes, use that Recommendation
+
+**IQ3. θs 60–70°.** Options: (a) a `DomainWarning` when inelastic is on and
+θs > 60° (the clamped sky and extrapolated heads); (b) refuse; (c) say
+nothing beyond the docstring. Recommendation: **(a)**, matching how O25 already
+warns above 70°.
+
+**JXP:** Yes, use (a)
+
+**IQ4. 350–400 nm and 750–800 nm.** These are the inelastic terms'
+limits, shared with ZTT and not specific to O25. Recommendation: **document
+them on the mode and leave the physics alone in this milestone**. The
+fix for 350–400 nm, IOP inputs extended to ≈ 300 nm, belongs with the PACE
+UV work named in the hand-off (Q23 (c)). Should either range warn instead?
+
+**JXP:**  Use your Recommendation
+
+**IQ5. The gate for the change.** Recommendation: a test on the committed
+L23 inelastic fixture with these pins:
+
+- `forward(mode="o25_nadir", inelastic=Inelastic(), corrections=heads)`
+  equals the hand composition to 1e-12.
+- `inelastic=None` returns the elastic result unchanged (bit-identical).
+- Gradients against finite differences in `phi_C` and the IOPs.
+- The 0.67% median (scene_test, against X4), reproduced by a short
+  `design/py` script with `--check`. The run would also print 400–750 nm
+  alone (measured: 0.58% median, 1.33% rRMS; ZTT 2.43 / 4.30%), so that the
+  UV clamp does not hide in the pooled number.
+
+**JXP:** Yes, add those tests
+
+**IQ6. Who implements, and where it is recorded.** Recommendation: Opus,
+as a step 8b under this doc, with the record entry as §7d.8 and a line in
+`docs/model/forward.md`. M9 stays closed apart from this addition.
+
+**JXP:** Agreed.  Please add that step 8b prompt and I will execute it
 
 ### Init
 
@@ -1792,3 +2066,161 @@ is measured: a backbone change moves every number `forward` gives.
   - The full suite was last run before these fixes: 998 / 5 and 914 / 89
     (step 6b).
 - No git command that changes state was run.
+
+### 2026-12-25 — Task 8: inelastic RT with `o25_nadir`, examined (Claude Opus 5.5)
+
+- **The prompt asked for Opus 5.6; this session ran on Opus 5.5.**
+- **No package code, test or committed file changed; no pinned number
+  moved.** Only this doc was edited (Q&A/Inelastic RT, this entry).
+- **Read:** this doc (tasks, Q14, step 6b and the task 7 logs);
+  `robust/rt/hybrid.py` (`rrs_forward`, `forward`, `_check_o25_elastic`,
+  `_apply_inelastic`); `inelastic.py` (`raman_factor`,
+  `fluorescence_kernel`); `inelastic_corr.py` (head features and
+  composition); `ed.py`; `o25.py` (`Rrs_o25_nadir`, `rrs_o25_nadir`);
+  `data/l23.py` (`L23InelasticBatch`).
+- **Finding:** `mode="o25_nadir"` rejects any `inelastic` by design (Q14).
+  No inelastic term or head reads the elastic backbone, so composing them
+  onto O25 in `Rrs` is legitimate. By hand it equals the
+  `_apply_inelastic` round trip to 9e-16.
+- **Measured** (scratch script, float64, L23 scene_test, against X4 =
+  elastic + Raman + fluorescence):
+  - O25 + inelastic with the trained heads: **0.67% median**, 2.62% rRMS.
+  - ZTT's inelastic `forward`: 2.57 / 4.69%.
+  - Oracle (O25 + the true inelastic terms): 0.60 / 1.42%.
+  - The rRMS excess is all at 350–400 nm, where Raman excitation is
+    clamped (`RAMAN_WAVE_MIN_OFFICIAL`). Over 400–750 nm: 0.58 / 1.33%.
+  - The O25 elastic row reproduces task 6's L23 rRMS (1.44%).
+- **Domain gaps listed:** θs 60–70° (sky anchors and heads stop at 60°);
+  750–800 nm (Ed packaged to 750 nm); < 400 nm (Raman excitation off the
+  grid); the L23 sky.
+- **Questions IQ1–IQ6** in Q&A/Inelastic RT. Recommendation: wire the
+  composition into `forward` in `Rrs` space (IQ1 (b)), with a gate test
+  (IQ5).
+- No git command that changes state was run.
+
+### 2026-12-25 — Task 8 follow-up: IQ1–IQ6 answered, step 8b prompt written (Claude Opus 5.5)
+
+- **Read first:** JXP's answers to IQ1–IQ6, which accept every
+  recommendation:
+  - IQ1 (b): wire the composition into `forward`;
+  - IQ2: the trained heads by default;
+  - IQ3 (a): a `DomainWarning` above 60°;
+  - IQ4: document the 350–400 / 750–800 nm limits, no warning;
+  - IQ5: the tests and the L23 pin;
+  - IQ6: a step 8b prompt that JXP runs, recorded as §7d.8.
+- **Written:** prompt 8b under Prompts/Tasks. It specifies:
+  - the `hybrid.py` change (a `Rrs`-space twin of `_apply_inelastic`;
+    `rrs_forward` through O25's own transfer; `inelastic=None`
+    bit-identical);
+  - the warning, the documentation and seven tests;
+  - a `design/py` script with `--check`, whose prediction is task 8's
+    scratch numbers;
+  - the docs and record entries, and the gate.
+- **No code, test or committed number changed.** Only this doc was edited.
+- No git command that changes state was run.
+
+### 2026-12-25 — Step 8b: the inelastic terms on `mode="o25_nadir"` (Claude Opus 5.5)
+
+- **No pinned number moved; nothing is re-baselined.** With `inelastic=None`
+  (or every process off), `forward` / `rrs_forward(mode="o25_nadir")` take
+  step 6b's code path unchanged. `_apply_inelastic` (ztt/hybrid) does the
+  same arithmetic in the same order, now through a shared helper.
+- **Read first:** JXP's answers to IQ1–IQ6, all of which accept the
+  recommendations; prompt 8b; the task 8 log.
+- **Built** (record §7d.8):
+  - `robust/rt/hybrid.py`:
+    - `_check_o25_elastic` removed. The input guards moved to
+      `_check_inelastic_inputs`, which every mode shares.
+    - The composition law moved to `_apply_inelastic_Rrs`, in `Rrs`, and
+      `_apply_inelastic` calls it.
+    - `_o25_nadir_Rrs` composes the terms onto `Rrs_o25_nadir`.
+      `rrs_forward` sends the result through O25's own transfer.
+    - `corrections=None` loads the trained heads (IQ2).
+    - `INELASTIC_THETA_S_MAX = 60` (exported) and a `DomainWarning` for a
+      concrete θs > 60° when a process is on; traced angles stay silent
+      (IQ3 (a)).
+    - The 350–400 and 750–800 nm limits are documented in `rrs_forward`'s
+      mode entry, with no warning (IQ4). The module docstring and
+      `forward`'s Notes are updated.
+  - `robust/rt/o25.py`: `o25_nadir_Rrs_to_rrs` (exported) is the single
+    `Rrs` → `rrs` transfer, used by `rrs_o25_nadir` and by `hybrid`. Its
+    docstrings now point to `forward` for the inelastic terms.
+  - `robust/tests/test_o25_nadir_inelastic.py` (new) has 18 tests on the
+    committed L23 inelastic fixture, so they run without `$OS_COLOR`. They
+    cover the seven IQ5 items; see record §7d.8.
+  - **Replaced, not deleted:** step 6b's
+    `test_forward_mode_o25_nadir_needs_no_emulator_and_is_elastic_only`
+    (`test_o25_pb24_nadir.py`) pinned the old `ValueError`. It is now
+    `test_forward_mode_o25_nadir_needs_no_emulator`, and it checks that a
+    Raman-only call works and never touches the emulator.
+  - `design/py/o25_nadir_inelastic_l23.py` (`--check`) writes
+    `design/o25_nadir/inelastic_l23.{md,csv}`. It scores through the
+    package `forward` on L23 scene_test (1,992 samples).
+  - Docs: one sentence in `docs/model/forward.md`; record §7d.8, a §8.0
+    note and the module index; report §11 hand-off item 5.
+- **Results: every prediction met to the printed digit.**
+  - O25 + Raman + fl against X4: **0.67% median, 2.62% rRMS**;
+    0.47 / 0.51 / 1.42% at 0 / 30 / 60°; 0.58 / 1.33% over 400–750 nm.
+  - ZTT's inelastic path: 2.57 / 4.69%.
+  - Oracle (O25 + the true terms): 0.60 / 1.42%.
+  - O25 + Raman against X2: 0.69 / 2.63%.
+  - O25 elastic against X1: 0.62 / 1.44%.
+- **Gate.**
+  - **Passed:**
+    - the 18 new tests, plus every hybrid, inelastic, O25 and env test file
+      (49 in the two O25 files);
+    - the new script's `--check` is identical;
+    - `ruff check` is clean on `robust` and `design`;
+    - `ruff format --check` is clean on every file I touched.
+  - **`ruff format --check` is not clean overall:** it flags
+    `design/rt_elastic_model.md` and `design/rt_inelastic_model.md`, which
+    I did not touch. They are flagged at HEAD too, presumably because this
+    machine's ruff also formats markdown.
+  - **Could not run here:** every other M9 `--check` (`accept`, `fit`,
+    `run`, `ceilings` O25 nadir, `fit_ztt_pb24_nadir`). The PB24 cache
+    `$OS_COLOR/SD/derived/pb24_v1` does not exist on this machine.
+    `reproduce_o25 --check` needs the O25 checkout, which is absent
+    (`../O25`). The only one of their code paths I changed is
+    `rrs_o25_nadir`, now routed through the new helper with the same
+    operations. The committed-probe tests pin it to 1e-12 without the
+    data, and they pass. **JXP: please run those six `--check`s on the
+    machine with the cache.**
+  - **Full suite: not green on this machine, and not because of this
+    step.**
+    - With the data: 978 passed, 26 skipped, 10 failed, 7 errors.
+    - Without `$OS_COLOR` / `$PAB_DATA_DIR`: 918 passed, 89 skipped,
+      7 failed, 7 errors.
+    - The same tests fail on an export of HEAD
+      (`git archive HEAD`, run in the scratchpad): 10 failed and 7 errors,
+      by the same names. They are:
+      - the Fresnel-fit determinism and report tests (`test_conventions`,
+        `test_pb24`);
+      - `test_pb24_cache` pack/build/verify;
+      - the pre-task-4 ZTT nadir reference;
+      - two alternating-solve tolerances (4.5e-8 against 1e-9, and 2.6e-7
+        against 1e-7);
+      - the `test_pb24_baseline` fixture ("o25_unw@realisation: 6 node(s)
+        under 40 points").
+    - The step 6b counts (998 / 5 and 914 / 89) were measured elsewhere.
+      This Mac has numpy 2.4.6, scipy 1.18.0 and jax 0.11.0, and no PB24
+      cache.
+    - **For JXP:** worth a look on the reference machine; out of scope
+      here.
+  - **The inelastic speed gate** (`test_gate_6_speed_within_twice_elastic`,
+    ≤ 2.0× elastic) is flaky here, close to its threshold.
+    - HEAD's code measured 2.26 / 2.21× medians in two runs, failing, and
+      passed once.
+    - The new code read 2.17× and 2.01× (both failing) and passed four
+      times.
+    - It passed in the listed full-suite runs. The first run with the data
+      (log truncated) had one failure more than the rerun (11 against 10),
+      not identified, plausibly this gate. The step did not change the
+      operations it times.
+- **One blocked command, my error:** a cleanup line included
+  `rm -rf ../head`, a path outside the scratchpad. The auto-mode check
+  denied it, nothing was deleted, and the comparison was rerun in a new
+  scratchpad directory.
+- No git command that changes state was run. **For JXP's `git add`:**
+  `robust/tests/test_o25_nadir_inelastic.py`,
+  `design/py/o25_nadir_inelastic_l23.py` and
+  `design/o25_nadir/inelastic_l23.{md,csv}` are untracked.

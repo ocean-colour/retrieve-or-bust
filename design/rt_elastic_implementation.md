@@ -4386,6 +4386,72 @@ model, the P2c probe digit, finding 1).
   extrapolation (+0.92 / +1.68 pp; 3.80 / 4.89%) and task 6's scores.
 - **Finding 8.** `hybrid.py`'s module docstring names the fourth mode and
   the current `"ztt"` default.
+
+### 7d.8 Step 8b as built — the inelastic terms on `mode="o25_nadir"`
+
+2026-12-25 (Opus 5.5), from JXP's answers to IQ1–IQ6
+(`rt_fit_o25_nadir.md`, Q&A/Inelastic RT). Q14 is reversed for `forward`
+only: the fitted model stays elastic.
+
+**Built.**
+
+- `hybrid.py`:
+  - `_check_o25_elastic` is gone. The `a_ph` / `a_cdom` / emulator
+    fail-fast checks moved into `_check_inelastic_inputs`, which every mode
+    shares.
+  - The composition law moved into `_apply_inelastic_Rrs` (in `Rrs`, no
+    transfer). `_apply_inelastic` calls it between its two conversions,
+    with the same arithmetic in the same order. Its `None` and all-off
+    branches still return the same object.
+  - `_o25_nadir_Rrs` composes onto `Rrs_o25_nadir`.
+    `forward(mode="o25_nadir")` returns it, and `rrs_forward` puts it
+    through O25's own transfer.
+  - With `inelastic=None` or every process off, both functions take the
+    step 6b code path unchanged.
+  - `corrections=None` loads the trained δ_R/δ_F heads (IQ2).
+- `INELASTIC_THETA_S_MAX = 60` and `_warn_inelastic_sky`: a concrete
+  θs > 60° with a process on raises `DomainWarning`; traced angles stay
+  silent (IQ3 (a)).
+- `o25.o25_nadir_Rrs_to_rrs` is the single definition of O25's `Rrs` →
+  `rrs` transfer. `rrs_o25_nadir` calls it too.
+- The limits below 400 nm and beyond 750 nm are documented on the mode
+  (IQ4); there is no warning for them.
+
+**Tests.**
+
+- `test_o25_nadir_inelastic.py` has 18 tests on the committed L23
+  inelastic fixture:
+  - the hand composition to 1e-12, with the heads, analytic only, Raman
+    only, and with CDOM;
+  - the default corrections are the heads;
+  - `None` and all-off are bit-identical for both functions;
+  - `rrs_forward` is O25's transfer of `forward`;
+  - float64 finite-difference gradients in `a`, `bb_w`, `bb_p`, `a_ph`,
+    `phi_C` (exactly linear) and θs (at 12° and 45°, off the sky anchors);
+  - the 60° warning, including silence under `jit`;
+  - the input guards.
+- In `test_o25_pb24_nadir.py`, step 6b's "elastic only" `ValueError` test
+  was replaced, renamed `test_forward_mode_o25_nadir_needs_no_emulator`.
+  It now checks that a Raman-only call ignores the emulator.
+
+**The L23 number.** `design/py/o25_nadir_inelastic_l23.py` (`--check`)
+writes `design/o25_nadir/inelastic_l23.{md,csv}`. It scores through the
+package `forward` on L23 scene_test, which has 1,992 samples. Every row
+matches task 8's prediction to the printed digit:
+
+| model | truth | median % | rRMS % | 400–750 nm median / rRMS % |
+|---|---|---|---|---|
+| O25 + Raman + fl | X4 | 0.67 | 2.62 | 0.58 / 1.33 |
+| O25 + Raman | X2 | 0.69 | 2.63 | 0.60 / 1.36 |
+| O25 elastic | X1 | 0.62 | 1.44 | 0.59 / 1.36 |
+| ZTT + Raman + fl | X4 | 2.57 | 4.69 | 2.43 / 4.30 |
+| oracle (true terms) | X4 | 0.60 | 1.42 | 0.56 / 1.33 |
+
+The rRMS excess over the oracle is all at 350–400 nm (3.36 / 6.56%), where
+the Raman excitation is clamped.
+
+**Gate.** See the 2026-12-25 step 8b log in `rt_fit_o25_nadir.md` for what
+ran and what could not run on this machine.
 ## 8. Cross-cutting conventions (as implemented)
 
 ### 8.0 The frozen `forward` API (M5 task 15)
@@ -4437,6 +4503,9 @@ changes by accident.
 **Edits made under the freeze.** M9 (Q33 (c), §7d.6) appended `"o25_nadir"`
 to `MODES`, an opt-in analytic mode. No existing mode, default or number
 changed, and the pins in `test_env.py` were edited in the same change.
+Step 8b of M9 (§7d.8) let `mode="o25_nadir"` accept `inelastic`, which had
+raised `ValueError` since step 6b. The signature, `MODES` and every
+existing output are unchanged; `hybrid.INELASTIC_THETA_S_MAX` was added.
 
 **What an audit of the freeze found, and what closed it.** A signature pin is worth less
 than it looks, because the ways a downstream caller actually gets hurt mostly leave the
@@ -4536,7 +4605,8 @@ robust/
                              M7: backbone_variant (§7b.8)
     hybrid.py          ✅ M3  forward()/rrs_forward(), MODES, DomainWarning,
                              on_out_of_domain policy (M4); M9: mode
-                             "o25_nadir" (opt-in, §7d.6)
+                             "o25_nadir" (opt-in, §7d.6), with inelastic
+                             composed in Rrs (step 8b, §7d.8)
     validation.py      ✅ M4  rrms(); per-λ/zenith/B_p, throughput, grads;
                              M9: error_stats, nadir_summary, l23_zenith_scores (§7d.1)
     baselines.py       ✅ M2  standard Gordon (PR05: see §6.4); O25 moved out in M9
@@ -4544,7 +4614,8 @@ robust/
                              refit, O25Table, fit_o25_table(rrs_max=),
                              o25_published_table (§7c.5); M9 task 5:
                              "O25 (PB24_nadir)", Rrs_o25_nadir /
-                             rrs_o25_nadir, O25_PB24_NADIR_* (§7d.5)
+                             rrs_o25_nadir, O25_PB24_NADIR_* (§7d.5);
+                             o25_nadir_Rrs_to_rrs (step 8b, §7d.8)
     files/
       emulator_l23.npz ✅ M3  trained MLP(16,16) weights (6.5 kB, committed)
       diffuse_fraction_pb24.npz ✅ M8 PB24's H(θs′, λ), 10 × 451 (17 kB; §7c.8)
@@ -4578,6 +4649,7 @@ robust/
     test_pb24_nadir.py ✅ M9 the nadir batch, scoring and transfer (§7d.1)
     test_o25_nadir.py  ✅ M9 the objectives, run_o25_nadir.py end to end (§7d.2)
     test_o25_pb24_nadir.py ✅ M9 28 tests — "O25 (PB24_nadir)": constants, probes, gradients (§7d.5); the gate (§7d.6)
+    test_o25_nadir_inelastic.py ✅ M9 step 8b: o25_nadir with inelastic, on the L23 fixture (§7d.8)
 
 design/py/
   train_emulator.py          ✅ M3 real training run (~60 s; --dry-run, --out)
@@ -4600,6 +4672,7 @@ design/py/
   ceilings_o25_nadir.py      ✅ M9 task 3 ceilings, bb_w cost, the θs polynomial → o25_nadir/ceilings_*, poly_*; --check
   fit_o25_nadir.py           ✅ M9 task 5 fit "O25 (PB24_nadir)" → o25_nadir/pb24_nadir_*; --check
   accept_o25_nadir.py        ✅ M9 task 6 the acceptance gate (passed) → o25_nadir/acceptance_*; --check
+  o25_nadir_inelastic_l23.py ✅ M9 step 8b o25_nadir + inelastic on L23 → o25_nadir/inelastic_l23.*; --check
 design/ztt_l23/              ✅ M7 coefficients, metrics, probes, ladder, figures
 design/validation/
   metrics.md                 ✅ M4 every model x split, per zenith, per B_p bin

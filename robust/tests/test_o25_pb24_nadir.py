@@ -383,7 +383,10 @@ def test_forward_mode_o25_nadir_is_the_model_bit_for_bit(jax_x64):
     )
 
 
-def test_forward_mode_o25_nadir_needs_no_emulator_and_is_elastic_only():
+def test_forward_mode_o25_nadir_needs_no_emulator():
+    # Step 8b replaced this test's "elastic only" ValueError pin: the mode now
+    # accepts ``inelastic`` (rt_fit_o25_nadir.md IQ1 (b)); the composition is
+    # tested in test_o25_nadir_inelastic.py.
     from robust.rt import hybrid
     from robust.rt.types import Inelastic
 
@@ -391,10 +394,20 @@ def test_forward_mode_o25_nadir_needs_no_emulator_and_is_elastic_only():
     sentinel = object()  # would fail if the emulator were touched
     out = hybrid.forward(iops, phase, geom, None, "o25_nadir", emulator=sentinel)
     assert np.all(np.isfinite(np.asarray(out)))
+    wave = jnp.linspace(450.0, 650.0, iops.a.shape[-1])  # Raman needs the grid
+    raman = Inelastic(fluorescence=False)
     for fn in (hybrid.forward, hybrid.rrs_forward):
-        with pytest.raises(ValueError, match="elastic only"):
-            fn(iops, phase, geom, None, "o25_nadir",
-               inelastic=Inelastic(fluorescence=False))  # fmt: skip
+        out = fn(
+            iops,
+            phase,
+            geom,
+            wave,
+            "o25_nadir",
+            emulator=sentinel,
+            inelastic=raman,
+            corrections=False,
+        )
+        assert np.all(np.isfinite(np.asarray(out)))
     with pytest.raises(ValueError, match="on_out_of_domain"):
         hybrid.forward(iops, phase, geom, None, "o25_nadir", on_out_of_domain="x")
 
