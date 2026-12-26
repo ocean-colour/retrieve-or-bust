@@ -451,6 +451,11 @@ Use Opus 5.6. Log your work.
    - Log the work under Logs. JXP runs all git.
    Use Opus.
 
+9. **Ready for PR**  I think we are ready for a PR.  You are now running on `profx`.
+Please see whether the checks pass.  Also, make a pass through the `docs/` and update
+these for the modifications to the O25 model.
+Use Fable.  Log your work.
+
 ## Weighting scheme
 
 *Written 2026-12-05 (Claude Fable 5.2) in answer to Q7. The equations are
