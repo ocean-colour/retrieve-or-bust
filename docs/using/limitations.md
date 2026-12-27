@@ -245,6 +245,31 @@ form is the limit, not the network. `load_default()` is unchanged and remains
 the L23 nadir model. The full chain, including the options rejected and why, is
 [`design/m5_report.md`](gh:design/m5_report.md).
 
+## The opt-in nadir model, O25 (PB24_nadir)
+
+`forward(..., mode="o25_nadir")` selects a separate analytic model, described
+on {doc}`../model/o25_nadir`. It postdates both quoted §5 sections, and the
+elastic report's §11 carries its own list of what it may and may not claim.
+In short:
+
+- **It is the one accuracy claim on this site that rests on PB24, not L23.**
+  It was fitted on 4,000 PB24 realisations and scored on the other 1,000:
+  1.16 % median error in $R_{rs}$ at nadir for suns 0–70°. L23 is a
+  cross-check it never saw (1.44 % rRMS).
+- **Nadir only.** It has no view-angle or azimuth dependence, and it warns for
+  a view zenith above 0.5°.
+- **Suns to 70°.** Beyond that the cubic in the sun is extrapolated, with a
+  warning: 3.80 % median at 80° and 4.89 % at 87.75°.
+- **No phase-function, sky or wavelength dependence.** The form has none. Its
+  error is largest at 350–400 nm (2.26 %) and in bright water (4.33 % above
+  0.06 sr⁻¹).
+- **Elastic as fitted.** The inelastic terms are composed onto it by `forward`
+  and were scored on L23 only (0.67 % median against the all-processes
+  truth). With them on, the sky and the correction heads stop at 60°, and the
+  350–400 nm Raman limit above applies unchanged.
+- **It does not replace the default.** The hybrid is better on L23 (0.30 %),
+  and its emulator has not been retrained against this model.
+
 ## Also in the API, and not validated
 
 {mod}`robust.rt.cdom_fl` — CDOM fluorescence — is exported by `robust.rt`, is

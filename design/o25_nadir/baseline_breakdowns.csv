@@ -1,0 +1,896 @@
+model,space,breakdown,n,median_pct,q90_pct,rrms_pct
+"node table, P0",Rrs,window,3608000,2.8865,6.9487,4.1964
+"node table, P0",Rrs,theta_s 0,451000,4.2695,8.6110,5.3585
+"node table, P0",Rrs,theta_s 10,451000,4.0027,7.8310,4.9396
+"node table, P0",Rrs,theta_s 20,451000,3.4635,6.3498,4.1257
+"node table, P0",Rrs,theta_s 30,451000,2.5522,4.8480,3.2000
+"node table, P0",Rrs,theta_s 40,451000,1.0113,4.1721,2.4265
+"node table, P0",Rrs,theta_s 50,451000,1.9834,4.5435,2.8968
+"node table, P0",Rrs,theta_s 60,451000,2.8792,6.4830,4.0031
+"node table, P0",Rrs,theta_s 70,451000,3.7616,9.2779,5.4953
+"node table, P0",Rrs,theta_s 80,451000,6.6404,14.8083,9.0000
+"node table, P0",Rrs,theta_s 87.75,451000,5.1341,14.8167,8.5200
+"node table, P0",Rrs,"Rrs[0, 0.0001)",639736,3.4585,8.4947,4.9888
+"node table, P0",Rrs,"Rrs[0.0001, 0.0003)",399146,3.8589,8.7617,5.2563
+"node table, P0",Rrs,"Rrs[0.0003, 0.001)",404642,3.6892,8.1682,4.9765
+"node table, P0",Rrs,"Rrs[0.001, 0.003)",534983,2.4217,5.4381,3.2737
+"node table, P0",Rrs,"Rrs[0.003, 0.01)",970933,2.3116,4.9567,3.1132
+"node table, P0",Rrs,"Rrs[0.01, 0.03)",490172,3.2933,6.3865,4.1173
+"node table, P0",Rrs,"Rrs[0.03, 0.06)",116600,2.5156,6.2785,3.6693
+"node table, P0",Rrs,"Rrs[0.06, inf)",51788,3.5110,7.6027,5.4559
+"node table, P0",Rrs,"bb/a[0, 0.001)",406736,3.2982,7.9114,4.6797
+"node table, P0",Rrs,"bb/a[0.001, 0.01)",751808,3.8563,8.9302,5.3105
+"node table, P0",Rrs,"bb/a[0.01, 0.1)",1141632,2.4593,6.0857,3.6318
+"node table, P0",Rrs,"bb/a[0.1, 0.5946)",1141840,2.8083,5.7809,3.6491
+"node table, P0",Rrs,"bb/a[0.5946, 2)",143976,2.6706,6.4613,3.8489
+"node table, P0",Rrs,"bb/a[2, inf)",22008,3.2703,11.1198,6.8442
+"node table, P0",Rrs,"eta_bb[0, 0.01)",433304,3.5440,7.2393,4.6715
+"node table, P0",Rrs,"eta_bb[0.01, 0.1)",793056,4.1716,8.6627,5.2824
+"node table, P0",Rrs,"eta_bb[0.1, 0.5)",1251960,3.4853,7.2456,4.4889
+"node table, P0",Rrs,"eta_bb[0.5, 0.9)",947352,1.5259,3.6038,2.2485
+"node table, P0",Rrs,"eta_bb[0.9, inf)",182328,2.9498,4.9110,3.2565
+"node table, P0",Rrs,"B_p[0, 0.003)",9584,1.9994,4.8519,3.1329
+"node table, P0",Rrs,"B_p[0.003, 0.005)",38192,2.8007,7.7936,4.5016
+"node table, P0",Rrs,"B_p[0.005, 0.01)",399824,3.6503,7.7192,4.8602
+"node table, P0",Rrs,"B_p[0.01, 0.02)",2884608,2.9149,6.9248,4.1890
+"node table, P0",Rrs,"B_p[0.02, 0.03)",267976,1.9575,5.0410,3.0753
+"node table, P0",Rrs,"B_p[0.03, inf)",7816,1.5156,5.1698,3.0091
+"node table, P0",Rrs,"λ[350, 400)",400000,2.6534,5.2519,3.4342
+"node table, P0",Rrs,"λ[400, 450)",400000,2.3463,4.9753,3.1902
+"node table, P0",Rrs,"λ[450, 500)",400000,2.2020,5.0587,3.0614
+"node table, P0",Rrs,"λ[500, 550)",400000,1.9168,5.0632,3.0194
+"node table, P0",Rrs,"λ[550, 600)",400000,2.4628,5.6476,3.5277
+"node table, P0",Rrs,"λ[600, 650)",400000,3.1756,6.8382,4.2248
+"node table, P0",Rrs,"λ[650, 700)",400000,3.6845,7.6380,4.7310
+"node table, P0",Rrs,"λ[700, 750)",400000,4.3473,8.8986,5.5227
+"node table, P0",Rrs,"λ[750, 801)",408000,4.6783,9.4419,5.8748
+"node table, P0",Rrs,class 1,126280,3.5236,6.9243,4.4810
+"node table, P0",Rrs,class 2,50512,3.5437,8.3414,5.7426
+"node table, P0",Rrs,class 3,642224,2.6534,7.0233,4.0712
+"node table, P0",Rrs,class 4,494296,3.8524,8.4701,5.0789
+"node table, P0",Rrs,class 5,75768,3.1937,6.2608,3.9152
+"node table, P0",Rrs,class 6,147928,3.8194,7.0266,4.5934
+"node table, P0",Rrs,class 7,490688,2.0705,5.3158,3.2451
+"node table, P0",Rrs,class 8,790152,2.2509,5.7293,3.4330
+"node table, P0",Rrs,class 9,292248,4.0049,8.1688,5.1012
+"node table, P0",Rrs,class 10,241736,4.2144,7.8043,5.0526
+"node table, P0",Rrs,class 11,144320,2.5147,5.9937,3.6280
+"node table, P0",Rrs,class 12,111848,2.8225,6.0087,3.6640
+"node table, P1",Rrs,window,3608000,1.8654,6.0601,3.6100
+"node table, P1",Rrs,theta_s 0,451000,1.5159,3.4898,2.2756
+"node table, P1",Rrs,theta_s 10,451000,1.4253,3.2480,2.1661
+"node table, P1",Rrs,theta_s 20,451000,1.3843,3.1710,2.1305
+"node table, P1",Rrs,theta_s 30,451000,1.5661,3.5248,2.3405
+"node table, P1",Rrs,theta_s 40,451000,2.0521,5.0487,3.0822
+"node table, P1",Rrs,theta_s 50,451000,2.4325,6.7727,3.9621
+"node table, P1",Rrs,theta_s 60,451000,2.8055,8.6777,4.8896
+"node table, P1",Rrs,theta_s 70,451000,3.3301,10.6793,5.9381
+"node table, P1",Rrs,theta_s 80,451000,5.2830,14.4684,8.3154
+"node table, P1",Rrs,theta_s 87.75,451000,4.6116,14.9661,8.3489
+"node table, P1",Rrs,"Rrs[0, 0.0001)",639736,2.6044,7.5602,4.2793
+"node table, P1",Rrs,"Rrs[0.0001, 0.0003)",399146,2.3674,8.7659,4.7567
+"node table, P1",Rrs,"Rrs[0.0003, 0.001)",404642,2.1897,8.9025,4.7967
+"node table, P1",Rrs,"Rrs[0.001, 0.003)",534983,1.6165,5.4601,3.1163
+"node table, P1",Rrs,"Rrs[0.003, 0.01)",970933,1.0655,2.9683,1.8213
+"node table, P1",Rrs,"Rrs[0.01, 0.03)",490172,2.4039,5.3098,3.3679
+"node table, P1",Rrs,"Rrs[0.03, 0.06)",116600,2.3843,5.7905,3.4157
+"node table, P1",Rrs,"Rrs[0.06, inf)",51788,2.9059,7.9854,5.6031
+"node table, P1",Rrs,"bb/a[0, 0.001)",406736,2.6349,6.6706,3.9168
+"node table, P1",Rrs,"bb/a[0.001, 0.01)",751808,2.3932,8.8898,4.7783
+"node table, P1",Rrs,"bb/a[0.01, 0.1)",1141632,1.5193,5.9415,3.3479
+"node table, P1",Rrs,"bb/a[0.1, 0.5946)",1141840,1.5661,4.2544,2.6095
+"node table, P1",Rrs,"bb/a[0.5946, 2)",143976,2.3621,5.8407,3.4705
+"node table, P1",Rrs,"bb/a[2, inf)",22008,3.5555,12.8487,7.7101
+"node table, P1",Rrs,"eta_bb[0, 0.01)",433304,2.3139,6.3671,3.9944
+"node table, P1",Rrs,"eta_bb[0.01, 0.1)",793056,2.5085,8.6813,4.7909
+"node table, P1",Rrs,"eta_bb[0.1, 0.5)",1251960,1.9612,6.5391,3.7142
+"node table, P1",Rrs,"eta_bb[0.5, 0.9)",947352,1.2990,3.0757,1.9810
+"node table, P1",Rrs,"eta_bb[0.9, inf)",182328,1.8493,3.4402,2.2388
+"node table, P1",Rrs,"B_p[0, 0.003)",9584,0.8631,4.2217,2.8114
+"node table, P1",Rrs,"B_p[0.003, 0.005)",38192,2.2435,8.2699,4.5785
+"node table, P1",Rrs,"B_p[0.005, 0.01)",399824,2.3232,7.8228,4.4705
+"node table, P1",Rrs,"B_p[0.01, 0.02)",2884608,1.8159,5.9903,3.5563
+"node table, P1",Rrs,"B_p[0.02, 0.03)",267976,1.8484,3.6843,2.4424
+"node table, P1",Rrs,"B_p[0.03, inf)",7816,3.0119,4.0041,3.0136
+"node table, P1",Rrs,"λ[350, 400)",400000,2.1169,4.7807,3.1642
+"node table, P1",Rrs,"λ[400, 450)",400000,1.4459,4.4763,2.7458
+"node table, P1",Rrs,"λ[450, 500)",400000,1.0295,3.8154,2.2460
+"node table, P1",Rrs,"λ[500, 550)",400000,1.0658,3.4937,2.0773
+"node table, P1",Rrs,"λ[550, 600)",400000,1.7269,4.6023,2.7878
+"node table, P1",Rrs,"λ[600, 650)",400000,2.2393,6.6113,3.7529
+"node table, P1",Rrs,"λ[650, 700)",400000,2.4559,7.5510,4.2114
+"node table, P1",Rrs,"λ[700, 750)",400000,2.7045,8.9427,4.9102
+"node table, P1",Rrs,"λ[750, 801)",408000,2.8198,9.3770,5.1387
+"node table, P1",Rrs,class 1,126280,2.2230,5.8209,3.5572
+"node table, P1",Rrs,class 2,50512,3.1989,8.4343,5.9554
+"node table, P1",Rrs,class 3,642224,1.4898,6.3338,3.5178
+"node table, P1",Rrs,class 4,494296,1.8733,8.1020,4.3083
+"node table, P1",Rrs,class 5,75768,2.7794,5.3887,3.4415
+"node table, P1",Rrs,class 6,147928,2.1751,6.4032,3.8261
+"node table, P1",Rrs,class 7,490688,1.9353,3.9860,2.8429
+"node table, P1",Rrs,class 8,790152,1.5311,3.8958,2.6413
+"node table, P1",Rrs,class 9,292248,2.6210,8.6258,4.8612
+"node table, P1",Rrs,class 10,241736,2.5078,7.3120,4.3647
+"node table, P1",Rrs,class 11,144320,1.8430,4.9844,3.1621
+"node table, P1",Rrs,class 12,111848,2.0211,5.1227,3.0078
+"node table, P2",Rrs,window,3608000,1.1632,3.7715,2.3899
+"node table, P2",Rrs,theta_s 0,451000,1.1635,2.9129,1.9746
+"node table, P2",Rrs,theta_s 10,451000,1.0940,2.9554,1.9619
+"node table, P2",Rrs,theta_s 20,451000,1.0276,3.0480,1.9690
+"node table, P2",Rrs,theta_s 30,451000,0.9801,3.2616,2.0376
+"node table, P2",Rrs,theta_s 40,451000,1.0013,3.7019,2.2531
+"node table, P2",Rrs,theta_s 50,451000,1.1585,4.1943,2.5410
+"node table, P2",Rrs,theta_s 60,451000,1.4311,4.7467,2.8556
+"node table, P2",Rrs,theta_s 70,451000,1.8125,5.2791,3.1981
+"node table, P2",Rrs,theta_s 80,451000,2.8842,6.7660,4.1751
+"node table, P2",Rrs,theta_s 87.75,451000,3.2087,6.7089,4.3557
+"node table, P2",Rrs,"Rrs[0, 0.0001)",639736,1.0552,2.2236,1.4118
+"node table, P2",Rrs,"Rrs[0.0001, 0.0003)",399146,0.8268,2.3288,1.3733
+"node table, P2",Rrs,"Rrs[0.0003, 0.001)",404642,0.8430,2.1605,1.4305
+"node table, P2",Rrs,"Rrs[0.001, 0.003)",534983,0.7270,2.5082,1.4242
+"node table, P2",Rrs,"Rrs[0.003, 0.01)",970933,1.3645,3.9322,2.4067
+"node table, P2",Rrs,"Rrs[0.01, 0.03)",490172,2.4392,5.7590,3.5932
+"node table, P2",Rrs,"Rrs[0.03, 0.06)",116600,3.1177,7.7420,4.6418
+"node table, P2",Rrs,"Rrs[0.06, inf)",51788,4.3280,10.0433,6.5200
+"node table, P2",Rrs,"bb/a[0, 0.001)",406736,1.1208,2.1528,1.4047
+"node table, P2",Rrs,"bb/a[0.001, 0.01)",751808,0.8650,2.3273,1.3851
+"node table, P2",Rrs,"bb/a[0.01, 0.1)",1141632,0.8634,2.6295,1.6080
+"node table, P2",Rrs,"bb/a[0.1, 0.5946)",1141840,1.8618,5.0057,3.0408
+"node table, P2",Rrs,"bb/a[0.5946, 2)",143976,3.4266,8.3337,5.0021
+"node table, P2",Rrs,"bb/a[2, inf)",22008,4.4280,11.7020,7.5368
+"node table, P2",Rrs,"eta_bb[0, 0.01)",433304,2.0962,6.6665,4.0358
+"node table, P2",Rrs,"eta_bb[0.01, 0.1)",793056,1.4956,3.9948,2.4515
+"node table, P2",Rrs,"eta_bb[0.1, 0.5)",1251960,1.0828,3.2727,2.0496
+"node table, P2",Rrs,"eta_bb[0.5, 0.9)",947352,0.7668,2.4951,1.6683
+"node table, P2",Rrs,"eta_bb[0.9, inf)",182328,1.4714,3.6392,2.2066
+"node table, P2",Rrs,"B_p[0, 0.003)",9584,1.2585,2.9380,1.7916
+"node table, P2",Rrs,"B_p[0.003, 0.005)",38192,2.2168,4.5326,3.0252
+"node table, P2",Rrs,"B_p[0.005, 0.01)",399824,1.8305,5.1561,3.1788
+"node table, P2",Rrs,"B_p[0.01, 0.02)",2884608,1.0986,3.6396,2.3122
+"node table, P2",Rrs,"B_p[0.02, 0.03)",267976,1.0449,2.6108,1.6584
+"node table, P2",Rrs,"B_p[0.03, inf)",7816,1.3002,3.2296,1.9119
+"node table, P2",Rrs,"λ[350, 400)",400000,2.2465,4.3775,3.0206
+"node table, P2",Rrs,"λ[400, 450)",400000,1.6496,4.5569,2.8103
+"node table, P2",Rrs,"λ[450, 500)",400000,1.3501,4.4728,2.6368
+"node table, P2",Rrs,"λ[500, 550)",400000,0.7244,4.2894,2.4265
+"node table, P2",Rrs,"λ[550, 600)",400000,0.6483,4.0849,2.4047
+"node table, P2",Rrs,"λ[600, 650)",400000,0.9154,2.5997,2.0225
+"node table, P2",Rrs,"λ[650, 700)",400000,1.0440,2.5808,1.9355
+"node table, P2",Rrs,"λ[700, 750)",400000,1.1777,2.7022,2.0240
+"node table, P2",Rrs,"λ[750, 801)",408000,1.2434,2.7030,1.9654
+"node table, P2",Rrs,class 1,126280,2.0702,5.6100,3.4584
+"node table, P2",Rrs,class 2,50512,4.2032,10.5115,6.6018
+"node table, P2",Rrs,class 3,642224,0.9836,2.6724,1.5774
+"node table, P2",Rrs,class 4,494296,1.2813,3.7672,2.2641
+"node table, P2",Rrs,class 5,75768,2.9654,6.8514,4.1919
+"node table, P2",Rrs,class 6,147928,1.5629,4.6714,2.7574
+"node table, P2",Rrs,class 7,490688,0.9198,2.9393,2.1365
+"node table, P2",Rrs,class 8,790152,0.7833,2.3111,1.3968
+"node table, P2",Rrs,class 9,292248,1.7285,4.4123,2.7860
+"node table, P2",Rrs,class 10,241736,1.5337,4.8147,2.6885
+"node table, P2",Rrs,class 11,144320,1.4662,3.8338,2.4024
+"node table, P2",Rrs,class 12,111848,2.4412,6.4422,3.8727
+"node table, P0c",Rrs,window,3608000,3.1103,11.3769,6.4048
+"node table, P0c",Rrs,theta_s 0,451000,2.3720,5.3569,3.3474
+"node table, P0c",Rrs,theta_s 10,451000,2.4657,5.7449,3.5353
+"node table, P0c",Rrs,theta_s 20,451000,2.7475,6.8809,4.0585
+"node table, P0c",Rrs,theta_s 30,451000,3.0418,8.4570,4.8353
+"node table, P0c",Rrs,theta_s 40,451000,3.4262,11.1255,6.1687
+"node table, P0c",Rrs,theta_s 50,451000,3.7951,13.5286,7.3821
+"node table, P0c",Rrs,theta_s 60,451000,4.1929,15.8311,8.5900
+"node table, P0c",Rrs,theta_s 70,451000,4.7698,18.1946,9.9137
+"node table, P0c",Rrs,theta_s 80,451000,7.5822,23.0311,13.0026
+"node table, P0c",Rrs,theta_s 87.75,451000,6.5209,23.3533,12.8406
+"node table, P0c",Rrs,"Rrs[0, 0.0001)",639736,4.0649,13.9866,7.6668
+"node table, P0c",Rrs,"Rrs[0.0001, 0.0003)",399146,5.0133,15.9445,8.9355
+"node table, P0c",Rrs,"Rrs[0.0003, 0.001)",404642,6.5158,16.1282,9.4610
+"node table, P0c",Rrs,"Rrs[0.001, 0.003)",534983,5.0581,11.4169,6.8414
+"node table, P0c",Rrs,"Rrs[0.003, 0.01)",970933,1.5600,5.3886,3.1317
+"node table, P0c",Rrs,"Rrs[0.01, 0.03)",490172,2.1351,4.6221,2.9733
+"node table, P0c",Rrs,"Rrs[0.03, 0.06)",116600,2.2215,4.3868,2.8660
+"node table, P0c",Rrs,"Rrs[0.06, inf)",51788,2.7659,11.6612,6.8927
+"node table, P0c",Rrs,"bb/a[0, 0.001)",406736,3.7488,12.3511,6.8062
+"node table, P0c",Rrs,"bb/a[0.001, 0.01)",751808,5.0060,16.1042,8.9821
+"node table, P0c",Rrs,"bb/a[0.01, 0.1)",1141632,4.6185,12.1448,7.0795
+"node table, P0c",Rrs,"bb/a[0.1, 0.5946)",1141840,1.5684,4.3262,2.6219
+"node table, P0c",Rrs,"bb/a[0.5946, 2)",143976,2.0734,4.2719,2.8186
+"node table, P0c",Rrs,"bb/a[2, inf)",22008,6.6403,16.5787,10.2205
+"node table, P0c",Rrs,"eta_bb[0, 0.01)",433304,3.4882,10.3808,6.2333
+"node table, P0c",Rrs,"eta_bb[0.01, 0.1)",793056,5.9783,16.2453,9.2647
+"node table, P0c",Rrs,"eta_bb[0.1, 0.5)",1251960,3.8435,11.7885,6.6907
+"node table, P0c",Rrs,"eta_bb[0.5, 0.9)",947352,1.4973,4.1508,2.4686
+"node table, P0c",Rrs,"eta_bb[0.9, inf)",182328,1.9982,4.3939,2.6510
+"node table, P0c",Rrs,"B_p[0, 0.003)",9584,1.3488,7.4547,4.7348
+"node table, P0c",Rrs,"B_p[0.003, 0.005)",38192,4.8321,14.5017,8.2061
+"node table, P0c",Rrs,"B_p[0.005, 0.01)",399824,4.7146,13.7933,7.8646
+"node table, P0c",Rrs,"B_p[0.01, 0.02)",2884608,3.0486,11.4057,6.3684
+"node table, P0c",Rrs,"B_p[0.02, 0.03)",267976,2.2564,5.0542,3.5347
+"node table, P0c",Rrs,"B_p[0.03, inf)",7816,4.3556,5.9126,4.3887
+"node table, P0c",Rrs,"λ[350, 400)",400000,2.2409,7.1771,4.4427
+"node table, P0c",Rrs,"λ[400, 450)",400000,1.5673,5.9558,3.7631
+"node table, P0c",Rrs,"λ[450, 500)",400000,1.1384,4.5372,2.9704
+"node table, P0c",Rrs,"λ[500, 550)",400000,2.3343,4.9827,3.2467
+"node table, P0c",Rrs,"λ[550, 600)",400000,3.3174,7.9856,4.8246
+"node table, P0c",Rrs,"λ[600, 650)",400000,4.4714,12.3515,7.0254
+"node table, P0c",Rrs,"λ[650, 700)",400000,5.0138,14.0339,7.9613
+"node table, P0c",Rrs,"λ[700, 750)",400000,5.6784,16.1979,9.2005
+"node table, P0c",Rrs,"λ[750, 801)",408000,6.0594,16.9824,9.7059
+"node table, P0c",Rrs,class 1,126280,3.6178,9.0283,5.4808
+"node table, P0c",Rrs,class 2,50512,3.2508,11.8194,7.0771
+"node table, P0c",Rrs,class 3,642224,3.0007,11.9303,6.5213
+"node table, P0c",Rrs,class 4,494296,4.3193,15.1737,8.1951
+"node table, P0c",Rrs,class 5,75768,2.8175,5.3742,3.7232
+"node table, P0c",Rrs,class 6,147928,5.1378,12.6445,7.4973
+"node table, P0c",Rrs,class 7,490688,2.6017,5.5830,4.0397
+"node table, P0c",Rrs,class 8,790152,1.7012,7.4000,4.3473
+"node table, P0c",Rrs,class 9,292248,6.8354,15.8349,9.4858
+"node table, P0c",Rrs,class 10,241736,4.7699,14.3310,8.0375
+"node table, P0c",Rrs,class 11,144320,3.0407,10.4777,6.0401
+"node table, P0c",Rrs,class 12,111848,2.5671,5.8468,3.8864
+"node table, P1c",Rrs,window,3608000,2.0774,6.6310,3.9223
+"node table, P1c",Rrs,theta_s 0,451000,1.5729,3.5758,2.3400
+"node table, P1c",Rrs,theta_s 10,451000,1.6019,3.5359,2.3525
+"node table, P1c",Rrs,theta_s 20,451000,1.7299,3.8379,2.5130
+"node table, P1c",Rrs,theta_s 30,451000,1.9614,4.5575,2.8534
+"node table, P1c",Rrs,theta_s 40,451000,2.2914,6.0186,3.5833
+"node table, P1c",Rrs,theta_s 50,451000,2.5724,7.6275,4.3635
+"node table, P1c",Rrs,theta_s 60,451000,2.8873,9.3300,5.2039
+"node table, P1c",Rrs,theta_s 70,451000,3.3750,11.2608,6.2166
+"node table, P1c",Rrs,theta_s 80,451000,5.2945,14.9704,8.5498
+"node table, P1c",Rrs,theta_s 87.75,451000,4.6623,15.4965,8.6059
+"node table, P1c",Rrs,"Rrs[0, 0.0001)",639736,2.5816,8.2029,4.5795
+"node table, P1c",Rrs,"Rrs[0.0001, 0.0003)",399146,2.7218,9.5247,5.2281
+"node table, P1c",Rrs,"Rrs[0.0003, 0.001)",404642,3.1621,9.5901,5.4345
+"node table, P1c",Rrs,"Rrs[0.001, 0.003)",534983,2.5019,6.1901,3.6968
+"node table, P1c",Rrs,"Rrs[0.003, 0.01)",970933,1.1443,3.0429,1.8825
+"node table, P1c",Rrs,"Rrs[0.01, 0.03)",490172,2.3311,5.3384,3.3521
+"node table, P1c",Rrs,"Rrs[0.03, 0.06)",116600,2.3052,5.0297,3.0898
+"node table, P1c",Rrs,"Rrs[0.06, inf)",51788,2.4726,9.3517,5.9865
+"node table, P1c",Rrs,"bb/a[0, 0.001)",406736,2.5243,7.2239,4.1348
+"node table, P1c",Rrs,"bb/a[0.001, 0.01)",751808,2.7484,9.6031,5.2472
+"node table, P1c",Rrs,"bb/a[0.01, 0.1)",1141632,2.2168,6.7433,3.8913
+"node table, P1c",Rrs,"bb/a[0.1, 0.5946)",1141840,1.5000,4.2358,2.5731
+"node table, P1c",Rrs,"bb/a[0.5946, 2)",143976,2.1394,5.0025,3.0707
+"node table, P1c",Rrs,"bb/a[2, inf)",22008,4.3531,14.3963,8.6555
+"node table, P1c",Rrs,"eta_bb[0, 0.01)",433304,2.6464,6.5229,4.2561
+"node table, P1c",Rrs,"eta_bb[0.01, 0.1)",793056,3.2952,9.4948,5.3754
+"node table, P1c",Rrs,"eta_bb[0.1, 0.5)",1251960,2.0629,7.0395,3.9871
+"node table, P1c",Rrs,"eta_bb[0.5, 0.9)",947352,1.3122,3.2414,2.0338
+"node table, P1c",Rrs,"eta_bb[0.9, inf)",182328,1.8422,3.5425,2.2476
+"node table, P1c",Rrs,"B_p[0, 0.003)",9584,0.8709,4.7089,3.0288
+"node table, P1c",Rrs,"B_p[0.003, 0.005)",38192,2.9040,9.1389,5.1225
+"node table, P1c",Rrs,"B_p[0.005, 0.01)",399824,3.0187,8.5287,4.9598
+"node table, P1c",Rrs,"B_p[0.01, 0.02)",2884608,2.0007,6.5378,3.8527
+"node table, P1c",Rrs,"B_p[0.02, 0.03)",267976,1.8855,3.7744,2.5015
+"node table, P1c",Rrs,"B_p[0.03, inf)",7816,3.3785,4.4676,3.3165
+"node table, P1c",Rrs,"λ[350, 400)",400000,2.1276,5.1350,3.3016
+"node table, P1c",Rrs,"λ[400, 450)",400000,1.4334,4.6543,2.8520
+"node table, P1c",Rrs,"λ[450, 500)",400000,0.9723,3.8932,2.2820
+"node table, P1c",Rrs,"λ[500, 550)",400000,1.3059,3.4545,2.1535
+"node table, P1c",Rrs,"λ[550, 600)",400000,2.0421,4.7874,3.0104
+"node table, P1c",Rrs,"λ[600, 650)",400000,2.7415,7.1489,4.1629
+"node table, P1c",Rrs,"λ[650, 700)",400000,2.9460,8.2209,4.6693
+"node table, P1c",Rrs,"λ[700, 750)",400000,3.1370,9.6462,5.4046
+"node table, P1c",Rrs,"λ[750, 801)",408000,3.1849,10.1045,5.6431
+"node table, P1c",Rrs,class 1,126280,2.6152,6.1475,3.8427
+"node table, P1c",Rrs,class 2,50512,2.9461,9.5382,6.2733
+"node table, P1c",Rrs,class 3,642224,1.6257,6.9800,3.8217
+"node table, P1c",Rrs,class 4,494296,2.2786,8.8189,4.7453
+"node table, P1c",Rrs,class 5,75768,2.6091,5.1043,3.3072
+"node table, P1c",Rrs,class 6,147928,2.9528,7.1881,4.3432
+"node table, P1c",Rrs,class 7,490688,1.9972,4.1635,2.9584
+"node table, P1c",Rrs,class 8,790152,1.4300,4.0814,2.7177
+"node table, P1c",Rrs,class 9,292248,3.6606,9.4402,5.5300
+"node table, P1c",Rrs,class 10,241736,3.1591,8.0508,4.8577
+"node table, P1c",Rrs,class 11,144320,2.2631,5.4570,3.5067
+"node table, P1c",Rrs,class 12,111848,2.2559,4.7760,2.9551
+"node table, P2c",Rrs,window,3608000,1.1279,3.7155,2.3969
+"node table, P2c",Rrs,theta_s 0,451000,1.1582,2.9213,1.9829
+"node table, P2c",Rrs,theta_s 10,451000,1.0905,2.9675,1.9674
+"node table, P2c",Rrs,theta_s 20,451000,1.0282,3.0517,1.9697
+"node table, P2c",Rrs,theta_s 30,451000,0.9749,3.2497,2.0351
+"node table, P2c",Rrs,theta_s 40,451000,0.9726,3.6531,2.2528
+"node table, P2c",Rrs,theta_s 50,451000,1.0755,4.1520,2.5483
+"node table, P2c",Rrs,theta_s 60,451000,1.2903,4.6490,2.8700
+"node table, P2c",Rrs,theta_s 70,451000,1.6440,5.1729,3.2140
+"node table, P2c",Rrs,theta_s 80,451000,2.7101,6.6365,4.1848
+"node table, P2c",Rrs,theta_s 87.75,451000,3.0873,6.5951,4.3658
+"node table, P2c",Rrs,"Rrs[0, 0.0001)",639736,1.0150,2.1057,1.3410
+"node table, P2c",Rrs,"Rrs[0.0001, 0.0003)",399146,0.7848,2.1416,1.2741
+"node table, P2c",Rrs,"Rrs[0.0003, 0.001)",404642,0.7896,2.0010,1.3587
+"node table, P2c",Rrs,"Rrs[0.001, 0.003)",534983,0.7159,2.5091,1.4219
+"node table, P2c",Rrs,"Rrs[0.003, 0.01)",970933,1.3395,3.7890,2.3273
+"node table, P2c",Rrs,"Rrs[0.01, 0.03)",490172,2.4045,5.5496,3.4993
+"node table, P2c",Rrs,"Rrs[0.03, 0.06)",116600,3.4796,8.7635,5.2386
+"node table, P2c",Rrs,"Rrs[0.06, inf)",51788,4.8347,11.4388,7.1396
+"node table, P2c",Rrs,"bb/a[0, 0.001)",406736,1.0813,2.0674,1.3516
+"node table, P2c",Rrs,"bb/a[0.001, 0.01)",751808,0.8193,2.1365,1.2863
+"node table, P2c",Rrs,"bb/a[0.01, 0.1)",1141632,0.8407,2.6027,1.5794
+"node table, P2c",Rrs,"bb/a[0.1, 0.5946)",1141840,1.8202,4.8269,2.9489
+"node table, P2c",Rrs,"bb/a[0.5946, 2)",143976,3.8320,9.5328,5.6518
+"node table, P2c",Rrs,"bb/a[2, inf)",22008,4.9088,12.3754,7.8730
+"node table, P2c",Rrs,"eta_bb[0, 0.01)",433304,2.0779,7.0695,4.2561
+"node table, P2c",Rrs,"eta_bb[0.01, 0.1)",793056,1.4257,3.9131,2.3974
+"node table, P2c",Rrs,"eta_bb[0.1, 0.5)",1251960,1.0351,3.1498,1.9641
+"node table, P2c",Rrs,"eta_bb[0.5, 0.9)",947352,0.7612,2.4859,1.6597
+"node table, P2c",Rrs,"eta_bb[0.9, inf)",182328,1.4647,3.6311,2.1985
+"node table, P2c",Rrs,"B_p[0, 0.003)",9584,1.2552,2.9602,1.7667
+"node table, P2c",Rrs,"B_p[0.003, 0.005)",38192,2.2319,4.4551,2.9702
+"node table, P2c",Rrs,"B_p[0.005, 0.01)",399824,1.7887,5.0573,3.0862
+"node table, P2c",Rrs,"B_p[0.01, 0.02)",2884608,1.0594,3.5964,2.3399
+"node table, P2c",Rrs,"B_p[0.02, 0.03)",267976,1.0397,2.5899,1.6518
+"node table, P2c",Rrs,"B_p[0.03, inf)",7816,1.2818,3.1727,1.8825
+"node table, P2c",Rrs,"λ[350, 400)",400000,2.2429,4.3509,3.0340
+"node table, P2c",Rrs,"λ[400, 450)",400000,1.6360,4.4841,2.8150
+"node table, P2c",Rrs,"λ[450, 500)",400000,1.3374,4.3806,2.6580
+"node table, P2c",Rrs,"λ[500, 550)",400000,0.7216,4.2421,2.4869
+"node table, P2c",Rrs,"λ[550, 600)",400000,0.6313,4.1055,2.4689
+"node table, P2c",Rrs,"λ[600, 650)",400000,0.8759,2.5153,2.0369
+"node table, P2c",Rrs,"λ[650, 700)",400000,0.9981,2.4377,1.9132
+"node table, P2c",Rrs,"λ[700, 750)",400000,1.1218,2.5120,1.9658
+"node table, P2c",Rrs,"λ[750, 801)",408000,1.1789,2.5136,1.8970
+"node table, P2c",Rrs,class 1,126280,2.0036,5.3904,3.3311
+"node table, P2c",Rrs,class 2,50512,4.6053,11.6941,7.1026
+"node table, P2c",Rrs,class 3,642224,0.9496,2.5828,1.5310
+"node table, P2c",Rrs,class 4,494296,1.2015,3.5939,2.1484
+"node table, P2c",Rrs,class 5,75768,3.0176,7.5800,4.5747
+"node table, P2c",Rrs,class 6,147928,1.5131,4.3946,2.6195
+"node table, P2c",Rrs,class 7,490688,0.9038,2.9046,2.1152
+"node table, P2c",Rrs,class 8,790152,0.7633,2.2668,1.3719
+"node table, P2c",Rrs,class 9,292248,1.6580,4.3230,2.7031
+"node table, P2c",Rrs,class 10,241736,1.4532,4.5408,2.5319
+"node table, P2c",Rrs,class 11,144320,1.4319,4.0619,2.5661
+"node table, P2c",Rrs,class 12,111848,2.5641,7.2178,4.3050
+"node table, PACE",Rrs,window,3608000,4.5465,8.7724,5.6588
+"node table, PACE",Rrs,theta_s 0,451000,5.9780,11.6240,7.3365
+"node table, PACE",Rrs,theta_s 10,451000,5.7633,10.9409,6.9692
+"node table, PACE",Rrs,theta_s 20,451000,5.2606,9.5345,6.1796
+"node table, PACE",Rrs,theta_s 30,451000,4.5382,8.0119,5.2791
+"node table, PACE",Rrs,theta_s 40,451000,3.0817,7.0305,4.2898
+"node table, PACE",Rrs,theta_s 50,451000,3.0599,6.5616,4.1158
+"node table, PACE",Rrs,theta_s 60,451000,4.4777,6.3587,4.6227
+"node table, PACE",Rrs,theta_s 70,451000,5.5743,7.8041,5.5690
+"node table, PACE",Rrs,theta_s 80,451000,6.5962,11.9469,7.8323
+"node table, PACE",Rrs,theta_s 87.75,451000,6.7543,14.1219,8.7959
+"node table, PACE",Rrs,"Rrs[0, 0.0001)",639736,5.4129,9.1897,6.1838
+"node table, PACE",Rrs,"Rrs[0.0001, 0.0003)",399146,5.5908,10.2440,6.6267
+"node table, PACE",Rrs,"Rrs[0.0003, 0.001)",404642,5.9650,10.3539,6.7073
+"node table, PACE",Rrs,"Rrs[0.001, 0.003)",534983,4.6416,9.3123,5.7754
+"node table, PACE",Rrs,"Rrs[0.003, 0.01)",970933,3.8108,7.7671,4.8662
+"node table, PACE",Rrs,"Rrs[0.01, 0.03)",490172,3.5758,7.3654,4.6937
+"node table, PACE",Rrs,"Rrs[0.03, 0.06)",116600,2.6294,6.5784,4.3286
+"node table, PACE",Rrs,"Rrs[0.06, inf)",51788,3.7356,7.6147,5.4188
+"node table, PACE",Rrs,"bb/a[0, 0.001)",406736,5.1862,8.4394,5.7336
+"node table, PACE",Rrs,"bb/a[0.001, 0.01)",751808,5.7380,10.4564,6.7172
+"node table, PACE",Rrs,"bb/a[0.01, 0.1)",1141632,4.7980,9.3437,5.8672
+"node table, PACE",Rrs,"bb/a[0.1, 0.5946)",1141840,3.6263,7.3503,4.6441
+"node table, PACE",Rrs,"bb/a[0.5946, 2)",143976,3.0681,7.4226,4.8341
+"node table, PACE",Rrs,"bb/a[2, inf)",22008,3.3888,10.4544,6.5713
+"node table, PACE",Rrs,"eta_bb[0, 0.01)",433304,4.4352,9.4549,5.9290
+"node table, PACE",Rrs,"eta_bb[0.01, 0.1)",793056,5.2188,10.6057,6.5605
+"node table, PACE",Rrs,"eta_bb[0.1, 0.5)",1251960,3.1810,7.3324,4.4315
+"node table, PACE",Rrs,"eta_bb[0.5, 0.9)",947352,5.4888,8.3712,5.8396
+"node table, PACE",Rrs,"eta_bb[0.9, inf)",182328,6.2832,10.8147,7.1337
+"node table, PACE",Rrs,"B_p[0, 0.003)",9584,6.6865,10.0510,7.3393
+"node table, PACE",Rrs,"B_p[0.003, 0.005)",38192,4.8296,9.4724,5.9313
+"node table, PACE",Rrs,"B_p[0.005, 0.01)",399824,5.4412,9.5676,6.2906
+"node table, PACE",Rrs,"B_p[0.01, 0.02)",2884608,4.3499,8.4984,5.5221
+"node table, PACE",Rrs,"B_p[0.02, 0.03)",267976,5.3532,8.9863,5.9351
+"node table, PACE",Rrs,"B_p[0.03, inf)",7816,6.8163,11.1517,7.6172
+"node table, PACE",Rrs,"λ[350, 400)",400000,3.8701,8.7683,5.4374
+"node table, PACE",Rrs,"λ[400, 450)",400000,3.1582,6.8459,4.2824
+"node table, PACE",Rrs,"λ[450, 500)",400000,3.6862,7.1389,4.5371
+"node table, PACE",Rrs,"λ[500, 550)",400000,4.3103,8.1651,5.2479
+"node table, PACE",Rrs,"λ[550, 600)",400000,4.6758,8.0810,5.3656
+"node table, PACE",Rrs,"λ[600, 650)",400000,5.1567,8.5819,5.7107
+"node table, PACE",Rrs,"λ[650, 700)",400000,5.3844,9.2066,6.0167
+"node table, PACE",Rrs,"λ[700, 750)",400000,5.5373,10.6066,6.6901
+"node table, PACE",Rrs,"λ[750, 801)",408000,5.4577,11.5739,7.0328
+"node table, PACE",Rrs,class 1,126280,5.1655,9.0895,5.9927
+"node table, PACE",Rrs,class 2,50512,3.7656,8.2906,5.7128
+"node table, PACE",Rrs,class 3,642224,4.5327,8.7590,5.6083
+"node table, PACE",Rrs,class 4,494296,3.8900,9.6549,5.6969
+"node table, PACE",Rrs,class 5,75768,3.6747,7.3054,4.5237
+"node table, PACE",Rrs,class 6,147928,5.3024,9.5340,6.2322
+"node table, PACE",Rrs,class 7,490688,5.5882,9.0934,6.1043
+"node table, PACE",Rrs,class 8,790152,4.5125,7.6335,5.1016
+"node table, PACE",Rrs,class 9,292248,4.9607,10.0750,6.3277
+"node table, PACE",Rrs,class 10,241736,4.8955,9.8893,6.2526
+"node table, PACE",Rrs,class 11,144320,3.1630,8.2193,4.9387
+"node table, PACE",Rrs,class 12,111848,3.2527,7.4213,4.5273
+"node table, PACE5",Rrs,window,3608000,1.6646,5.4878,3.2377
+"node table, PACE5",Rrs,theta_s 0,451000,1.3058,2.9429,2.0223
+"node table, PACE5",Rrs,theta_s 10,451000,1.2380,2.9313,1.9943
+"node table, PACE5",Rrs,theta_s 20,451000,1.2386,3.0703,2.0443
+"node table, PACE5",Rrs,theta_s 30,451000,1.4220,3.4979,2.2637
+"node table, PACE5",Rrs,theta_s 40,451000,1.8793,4.6248,2.8675
+"node table, PACE5",Rrs,theta_s 50,451000,2.3117,5.9742,3.5879
+"node table, PACE5",Rrs,theta_s 60,451000,2.6825,7.4940,4.3439
+"node table, PACE5",Rrs,theta_s 70,451000,3.0295,9.1503,5.1503
+"node table, PACE5",Rrs,theta_s 80,451000,4.3420,11.4877,6.6189
+"node table, PACE5",Rrs,theta_s 87.75,451000,4.2922,12.7820,7.2258
+"node table, PACE5",Rrs,"Rrs[0, 0.0001)",639736,1.8687,6.4626,3.5705
+"node table, PACE5",Rrs,"Rrs[0.0001, 0.0003)",399146,1.6795,7.5130,4.0537
+"node table, PACE5",Rrs,"Rrs[0.0003, 0.001)",404642,1.8526,7.6131,4.1477
+"node table, PACE5",Rrs,"Rrs[0.001, 0.003)",534983,1.6867,4.6605,2.7576
+"node table, PACE5",Rrs,"Rrs[0.003, 0.01)",970933,1.1222,3.0595,1.8706
+"node table, PACE5",Rrs,"Rrs[0.01, 0.03)",490172,2.3676,5.2674,3.3463
+"node table, PACE5",Rrs,"Rrs[0.03, 0.06)",116600,2.5187,6.0957,3.6021
+"node table, PACE5",Rrs,"Rrs[0.06, inf)",51788,3.0762,8.0458,5.6926
+"node table, PACE5",Rrs,"bb/a[0, 0.001)",406736,1.9078,5.6656,3.2298
+"node table, PACE5",Rrs,"bb/a[0.001, 0.01)",751808,1.7158,7.6007,4.0672
+"node table, PACE5",Rrs,"bb/a[0.01, 0.1)",1141632,1.4629,5.1433,2.9582
+"node table, PACE5",Rrs,"bb/a[0.1, 0.5946)",1141840,1.5908,4.2902,2.6277
+"node table, PACE5",Rrs,"bb/a[0.5946, 2)",143976,2.5478,6.2231,3.7197
+"node table, PACE5",Rrs,"bb/a[2, inf)",22008,3.6329,12.5883,7.6121
+"node table, PACE5",Rrs,"eta_bb[0, 0.01)",433304,2.3202,6.1808,3.8696
+"node table, PACE5",Rrs,"eta_bb[0.01, 0.1)",793056,2.4382,7.4652,4.2423
+"node table, PACE5",Rrs,"eta_bb[0.1, 0.5)",1251960,1.7369,5.7365,3.2666
+"node table, PACE5",Rrs,"eta_bb[0.5, 0.9)",947352,1.0336,2.5570,1.7086
+"node table, PACE5",Rrs,"eta_bb[0.9, inf)",182328,1.7731,3.6268,2.2648
+"node table, PACE5",Rrs,"B_p[0, 0.003)",9584,1.1763,3.9290,2.6578
+"node table, PACE5",Rrs,"B_p[0.003, 0.005)",38192,2.4387,7.4634,4.2616
+"node table, PACE5",Rrs,"B_p[0.005, 0.01)",399824,2.4114,7.0864,4.1356
+"node table, PACE5",Rrs,"B_p[0.01, 0.02)",2884608,1.6085,5.3998,3.1755
+"node table, PACE5",Rrs,"B_p[0.02, 0.03)",267976,1.4647,3.0860,2.0100
+"node table, PACE5",Rrs,"B_p[0.03, inf)",7816,2.2648,3.8600,2.5687
+"node table, PACE5",Rrs,"λ[350, 400)",400000,2.3583,4.7665,3.2013
+"node table, PACE5",Rrs,"λ[400, 450)",400000,1.5570,4.3840,2.7110
+"node table, PACE5",Rrs,"λ[450, 500)",400000,1.0726,3.7853,2.2244
+"node table, PACE5",Rrs,"λ[500, 550)",400000,0.8137,3.4163,2.0010
+"node table, PACE5",Rrs,"λ[550, 600)",400000,1.3234,4.2141,2.5317
+"node table, PACE5",Rrs,"λ[600, 650)",400000,1.7504,5.8019,3.2721
+"node table, PACE5",Rrs,"λ[650, 700)",400000,1.9150,6.5400,3.6359
+"node table, PACE5",Rrs,"λ[700, 750)",400000,2.1255,7.6634,4.2299
+"node table, PACE5",Rrs,"λ[750, 801)",408000,2.2536,8.0161,4.4032
+"node table, PACE5",Rrs,class 1,126280,2.2100,5.5149,3.4363
+"node table, PACE5",Rrs,class 2,50512,3.3254,8.7486,6.0133
+"node table, PACE5",Rrs,class 3,642224,1.4461,5.4710,3.1048
+"node table, PACE5",Rrs,class 4,494296,1.7722,6.9984,3.7809
+"node table, PACE5",Rrs,class 5,75768,2.7839,5.4972,3.5178
+"node table, PACE5",Rrs,class 6,147928,2.1727,5.7543,3.4864
+"node table, PACE5",Rrs,class 7,490688,1.4323,3.7220,2.4616
+"node table, PACE5",Rrs,class 8,790152,1.2011,3.5394,2.2361
+"node table, PACE5",Rrs,class 9,292248,2.6573,7.5788,4.3829
+"node table, PACE5",Rrs,class 10,241736,2.4067,6.4872,3.9132
+"node table, PACE5",Rrs,class 11,144320,1.8424,4.5336,2.8956
+"node table, PACE5",Rrs,class 12,111848,2.1042,5.2382,3.0793
+"node table, P2, OLCI bands",Rrs,window,3608000,1.1640,3.7935,2.3952
+"node table, P2, OLCI bands",Rrs,theta_s 0,451000,1.1469,2.9638,1.9814
+"node table, P2, OLCI bands",Rrs,theta_s 10,451000,1.0803,3.0036,1.9692
+"node table, P2, OLCI bands",Rrs,theta_s 20,451000,1.0123,3.0997,1.9757
+"node table, P2, OLCI bands",Rrs,theta_s 30,451000,0.9608,3.3150,2.0439
+"node table, P2, OLCI bands",Rrs,theta_s 40,451000,0.9898,3.7296,2.2586
+"node table, P2, OLCI bands",Rrs,theta_s 50,451000,1.1870,4.1957,2.5465
+"node table, P2, OLCI bands",Rrs,theta_s 60,451000,1.5075,4.6914,2.8604
+"node table, P2, OLCI bands",Rrs,theta_s 70,451000,1.8857,5.2003,3.2003
+"node table, P2, OLCI bands",Rrs,theta_s 80,451000,2.9291,6.7127,4.1788
+"node table, P2, OLCI bands",Rrs,theta_s 87.75,451000,3.2707,6.6683,4.3713
+"node table, P2, OLCI bands",Rrs,"Rrs[0, 0.0001)",639736,0.9228,2.2560,1.3788
+"node table, P2, OLCI bands",Rrs,"Rrs[0.0001, 0.0003)",399146,0.7772,2.4238,1.4057
+"node table, P2, OLCI bands",Rrs,"Rrs[0.0003, 0.001)",404642,0.8743,2.2584,1.4790
+"node table, P2, OLCI bands",Rrs,"Rrs[0.001, 0.003)",534983,0.8403,2.5966,1.4898
+"node table, P2, OLCI bands",Rrs,"Rrs[0.003, 0.01)",970933,1.4255,3.9203,2.4057
+"node table, P2, OLCI bands",Rrs,"Rrs[0.01, 0.03)",490172,2.4547,5.6517,3.5536
+"node table, P2, OLCI bands",Rrs,"Rrs[0.03, 0.06)",116600,3.1594,7.8488,4.7079
+"node table, P2, OLCI bands",Rrs,"Rrs[0.06, inf)",51788,4.4059,10.1003,6.5579
+"node table, P2, OLCI bands",Rrs,"bb/a[0, 0.001)",406736,0.9660,2.1459,1.3444
+"node table, P2, OLCI bands",Rrs,"bb/a[0.001, 0.01)",751808,0.8016,2.4224,1.4143
+"node table, P2, OLCI bands",Rrs,"bb/a[0.01, 0.1)",1141632,0.9411,2.6988,1.6563
+"node table, P2, OLCI bands",Rrs,"bb/a[0.1, 0.5946)",1141840,1.8944,4.9318,3.0157
+"node table, P2, OLCI bands",Rrs,"bb/a[0.5946, 2)",143976,3.5014,8.4353,5.0705
+"node table, P2, OLCI bands",Rrs,"bb/a[2, inf)",22008,4.4471,11.6031,7.5110
+"node table, P2, OLCI bands",Rrs,"eta_bb[0, 0.01)",433304,2.0996,6.6846,4.0432
+"node table, P2, OLCI bands",Rrs,"eta_bb[0.01, 0.1)",793056,1.5035,3.9750,2.4508
+"node table, P2, OLCI bands",Rrs,"eta_bb[0.1, 0.5)",1251960,1.0963,3.2353,2.0304
+"node table, P2, OLCI bands",Rrs,"eta_bb[0.5, 0.9)",947352,0.7455,2.5932,1.6615
+"node table, P2, OLCI bands",Rrs,"eta_bb[0.9, inf)",182328,1.7376,3.9711,2.4283
+"node table, P2, OLCI bands",Rrs,"B_p[0, 0.003)",9584,1.4916,3.2240,1.9900
+"node table, P2, OLCI bands",Rrs,"B_p[0.003, 0.005)",38192,2.3011,4.5855,3.0677
+"node table, P2, OLCI bands",Rrs,"B_p[0.005, 0.01)",399824,1.8656,5.1078,3.1790
+"node table, P2, OLCI bands",Rrs,"B_p[0.01, 0.02)",2884608,1.1012,3.6512,2.3178
+"node table, P2, OLCI bands",Rrs,"B_p[0.02, 0.03)",267976,0.9320,2.6701,1.6523
+"node table, P2, OLCI bands",Rrs,"B_p[0.03, inf)",7816,1.1564,3.6538,2.0358
+"node table, P2, OLCI bands",Rrs,"λ[350, 400)",400000,2.3639,4.5281,3.0989
+"node table, P2, OLCI bands",Rrs,"λ[400, 450)",400000,1.7365,4.4672,2.8019
+"node table, P2, OLCI bands",Rrs,"λ[450, 500)",400000,1.4622,4.3877,2.6226
+"node table, P2, OLCI bands",Rrs,"λ[500, 550)",400000,0.8718,4.2518,2.4315
+"node table, P2, OLCI bands",Rrs,"λ[550, 600)",400000,0.6734,4.0620,2.4002
+"node table, P2, OLCI bands",Rrs,"λ[600, 650)",400000,0.8759,2.6160,2.0165
+"node table, P2, OLCI bands",Rrs,"λ[650, 700)",400000,0.9460,2.6290,1.9220
+"node table, P2, OLCI bands",Rrs,"λ[700, 750)",400000,1.0829,2.7728,2.0157
+"node table, P2, OLCI bands",Rrs,"λ[750, 801)",408000,1.1741,2.7748,1.9596
+"node table, P2, OLCI bands",Rrs,class 1,126280,2.0433,5.5385,3.4189
+"node table, P2, OLCI bands",Rrs,class 2,50512,4.2638,10.5785,6.6314
+"node table, P2, OLCI bands",Rrs,class 3,642224,1.0470,2.8227,1.6697
+"node table, P2, OLCI bands",Rrs,class 4,494296,1.2944,3.6602,2.2327
+"node table, P2, OLCI bands",Rrs,class 5,75768,2.9714,6.9482,4.2305
+"node table, P2, OLCI bands",Rrs,class 6,147928,1.5416,4.5986,2.7210
+"node table, P2, OLCI bands",Rrs,class 7,490688,0.8388,3.0029,2.0997
+"node table, P2, OLCI bands",Rrs,class 8,790152,0.7840,2.3784,1.4308
+"node table, P2, OLCI bands",Rrs,class 9,292248,1.7336,4.4091,2.7821
+"node table, P2, OLCI bands",Rrs,class 10,241736,1.5220,4.7177,2.6511
+"node table, P2, OLCI bands",Rrs,class 11,144320,1.4680,3.8385,2.4144
+"node table, P2, OLCI bands",Rrs,class 12,111848,2.4510,6.5301,3.9126
+"node table, P0c, OLCI bands",Rrs,window,3608000,3.0610,11.5369,6.4693
+"node table, P0c, OLCI bands",Rrs,theta_s 0,451000,2.2089,5.1157,3.1540
+"node table, P0c, OLCI bands",Rrs,theta_s 10,451000,2.3471,5.6489,3.4149
+"node table, P0c, OLCI bands",Rrs,theta_s 20,451000,2.6207,6.8020,4.0003
+"node table, P0c, OLCI bands",Rrs,theta_s 30,451000,2.9651,8.3960,4.8421
+"node table, P0c, OLCI bands",Rrs,theta_s 40,451000,3.5321,11.1072,6.2366
+"node table, P0c, OLCI bands",Rrs,theta_s 50,451000,4.0411,13.5547,7.5038
+"node table, P0c, OLCI bands",Rrs,theta_s 60,451000,4.5844,15.9349,8.7678
+"node table, P0c, OLCI bands",Rrs,theta_s 70,451000,5.2728,18.2365,10.0837
+"node table, P0c, OLCI bands",Rrs,theta_s 80,451000,8.3524,23.0114,13.2090
+"node table, P0c, OLCI bands",Rrs,theta_s 87.75,451000,7.2826,23.4510,13.1302
+"node table, P0c, OLCI bands",Rrs,"Rrs[0, 0.0001)",639736,3.5432,14.2063,7.7456
+"node table, P0c, OLCI bands",Rrs,"Rrs[0.0001, 0.0003)",399146,5.2433,16.0352,9.0126
+"node table, P0c, OLCI bands",Rrs,"Rrs[0.0003, 0.001)",404642,6.5954,16.1797,9.4827
+"node table, P0c, OLCI bands",Rrs,"Rrs[0.001, 0.003)",534983,5.3372,11.4381,6.9364
+"node table, P0c, OLCI bands",Rrs,"Rrs[0.003, 0.01)",970933,1.9811,5.4933,3.2866
+"node table, P0c, OLCI bands",Rrs,"Rrs[0.01, 0.03)",490172,2.0806,4.5496,2.9196
+"node table, P0c, OLCI bands",Rrs,"Rrs[0.03, 0.06)",116600,2.2407,4.4102,2.8802
+"node table, P0c, OLCI bands",Rrs,"Rrs[0.06, inf)",51788,2.7472,11.6001,6.8630
+"node table, P0c, OLCI bands",Rrs,"bb/a[0, 0.001)",406736,3.1766,12.7403,6.9107
+"node table, P0c, OLCI bands",Rrs,"bb/a[0.001, 0.01)",751808,5.2005,16.1994,9.0469
+"node table, P0c, OLCI bands",Rrs,"bb/a[0.01, 0.1)",1141632,4.9065,12.1642,7.1554
+"node table, P0c, OLCI bands",Rrs,"bb/a[0.1, 0.5946)",1141840,1.7491,4.3212,2.6752
+"node table, P0c, OLCI bands",Rrs,"bb/a[0.5946, 2)",143976,2.0322,4.2981,2.8148
+"node table, P0c, OLCI bands",Rrs,"bb/a[2, inf)",22008,6.5792,16.5229,10.1761
+"node table, P0c, OLCI bands",Rrs,"eta_bb[0, 0.01)",433304,3.4514,10.2304,6.1561
+"node table, P0c, OLCI bands",Rrs,"eta_bb[0.01, 0.1)",793056,5.8632,16.2312,9.2135
+"node table, P0c, OLCI bands",Rrs,"eta_bb[0.1, 0.5)",1251960,4.2201,12.1719,6.9763
+"node table, P0c, OLCI bands",Rrs,"eta_bb[0.5, 0.9)",947352,1.4401,3.6949,2.3845
+"node table, P0c, OLCI bands",Rrs,"eta_bb[0.9, inf)",182328,1.9186,3.5102,2.2706
+"node table, P0c, OLCI bands",Rrs,"B_p[0, 0.003)",9584,1.8169,8.3710,5.1216
+"node table, P0c, OLCI bands",Rrs,"B_p[0.003, 0.005)",38192,5.3467,14.7604,8.4183
+"node table, P0c, OLCI bands",Rrs,"B_p[0.005, 0.01)",399824,4.9408,13.8556,7.9574
+"node table, P0c, OLCI bands",Rrs,"B_p[0.01, 0.02)",2884608,3.0567,11.5627,6.4442
+"node table, P0c, OLCI bands",Rrs,"B_p[0.02, 0.03)",267976,1.8144,4.3110,3.2657
+"node table, P0c, OLCI bands",Rrs,"B_p[0.03, inf)",7816,3.2289,4.1914,3.1751
+"node table, P0c, OLCI bands",Rrs,"λ[350, 400)",400000,2.7972,7.3511,4.6829
+"node table, P0c, OLCI bands",Rrs,"λ[400, 450)",400000,1.7997,6.0368,3.8518
+"node table, P0c, OLCI bands",Rrs,"λ[450, 500)",400000,1.2219,4.6359,3.0262
+"node table, P0c, OLCI bands",Rrs,"λ[500, 550)",400000,2.1953,5.3922,3.3693
+"node table, P0c, OLCI bands",Rrs,"λ[550, 600)",400000,3.0414,8.3665,4.9356
+"node table, P0c, OLCI bands",Rrs,"λ[600, 650)",400000,4.3730,12.5481,7.1058
+"node table, P0c, OLCI bands",Rrs,"λ[650, 700)",400000,5.0049,14.1513,8.0123
+"node table, P0c, OLCI bands",Rrs,"λ[700, 750)",400000,5.7247,16.2618,9.2209
+"node table, P0c, OLCI bands",Rrs,"λ[750, 801)",408000,6.0980,17.0102,9.7092
+"node table, P0c, OLCI bands",Rrs,class 1,126280,3.5803,8.9338,5.4167
+"node table, P0c, OLCI bands",Rrs,class 2,50512,3.2326,11.7568,7.0489
+"node table, P0c, OLCI bands",Rrs,class 3,642224,3.5342,12.2968,6.8240
+"node table, P0c, OLCI bands",Rrs,class 4,494296,4.4449,15.2591,8.2486
+"node table, P0c, OLCI bands",Rrs,class 5,75768,2.7979,5.3454,3.6950
+"node table, P0c, OLCI bands",Rrs,class 6,147928,5.0370,12.5566,7.4238
+"node table, P0c, OLCI bands",Rrs,class 7,490688,1.9145,5.6379,3.7957
+"node table, P0c, OLCI bands",Rrs,class 8,790152,1.7566,8.0759,4.5759
+"node table, P0c, OLCI bands",Rrs,class 9,292248,6.8493,15.8266,9.4953
+"node table, P0c, OLCI bands",Rrs,class 10,241736,4.6790,14.2439,7.9640
+"node table, P0c, OLCI bands",Rrs,class 11,144320,3.0088,10.3163,5.9550
+"node table, P0c, OLCI bands",Rrs,class 12,111848,2.5557,5.7165,3.8385
+O25 as published (in sample),Rrs,window,3608000,3.0930,11.6810,6.5451
+O25 as published (in sample),Rrs,theta_s 0,451000,2.2424,5.2256,3.2047
+O25 as published (in sample),Rrs,theta_s 10,451000,2.3802,5.7661,3.4713
+O25 as published (in sample),Rrs,theta_s 20,451000,2.6484,6.9260,4.0640
+O25 as published (in sample),Rrs,theta_s 30,451000,2.9944,8.5281,4.9111
+O25 as published (in sample),Rrs,theta_s 40,451000,3.5654,11.2678,6.3218
+O25 as published (in sample),Rrs,theta_s 50,451000,4.0813,13.7437,7.6047
+O25 as published (in sample),Rrs,theta_s 60,451000,4.6204,16.1005,8.8574
+O25 as published (in sample),Rrs,theta_s 70,451000,5.3136,18.4016,10.1738
+O25 as published (in sample),Rrs,theta_s 80,451000,8.4011,23.0781,13.2534
+O25 as published (in sample),Rrs,theta_s 87.75,451000,7.3052,23.4462,13.1339
+O25 as published (in sample),Rrs,"Rrs[0, 0.0001)",639736,3.6010,14.3660,7.8326
+O25 as published (in sample),Rrs,"Rrs[0.0001, 0.0003)",399146,5.3422,16.2073,9.1177
+O25 as published (in sample),Rrs,"Rrs[0.0003, 0.001)",404642,6.7102,16.3489,9.5996
+O25 as published (in sample),Rrs,"Rrs[0.001, 0.003)",534983,5.4320,11.5948,7.0329
+O25 as published (in sample),Rrs,"Rrs[0.003, 0.01)",970933,2.0098,5.5987,3.3436
+O25 as published (in sample),Rrs,"Rrs[0.01, 0.03)",490172,2.0616,4.5136,2.9020
+O25 as published (in sample),Rrs,"Rrs[0.03, 0.06)",116600,2.2440,4.4033,2.8773
+O25 as published (in sample),Rrs,"Rrs[0.06, inf)",51788,2.7381,11.5954,6.8580
+O25 as published (in sample),Rrs,"bb/a[0, 0.001)",406736,3.2186,12.8755,6.9863
+O25 as published (in sample),Rrs,"bb/a[0.001, 0.01)",751808,5.3023,16.3757,9.1528
+O25 as published (in sample),Rrs,"bb/a[0.01, 0.1)",1141632,5.0010,12.3255,7.2531
+O25 as published (in sample),Rrs,"bb/a[0.1, 0.5946)",1141840,1.7500,4.3460,2.6888
+O25 as published (in sample),Rrs,"bb/a[0.5946, 2)",143976,2.0191,4.2888,2.8138
+O25 as published (in sample),Rrs,"bb/a[2, inf)",22008,6.5684,16.5085,10.1701
+O25 as published (in sample),Rrs,"eta_bb[0, 0.01)",433304,3.4776,10.3669,6.2231
+O25 as published (in sample),Rrs,"eta_bb[0.01, 0.1)",793056,5.9855,16.4146,9.3325
+O25 as published (in sample),Rrs,"eta_bb[0.1, 0.5)",1251960,4.2970,12.3053,7.0587
+O25 as published (in sample),Rrs,"eta_bb[0.5, 0.9)",947352,1.4384,3.7127,2.3916
+O25 as published (in sample),Rrs,"eta_bb[0.9, inf)",182328,1.8736,3.4813,2.2375
+O25 as published (in sample),Rrs,"B_p[0, 0.003)",9584,1.8188,8.4566,5.1647
+O25 as published (in sample),Rrs,"B_p[0.003, 0.005)",38192,5.4338,14.9090,8.5116
+O25 as published (in sample),Rrs,"B_p[0.005, 0.01)",399824,4.9950,14.0140,8.0472
+O25 as published (in sample),Rrs,"B_p[0.01, 0.02)",2884608,3.0935,11.7100,6.5212
+O25 as published (in sample),Rrs,"B_p[0.02, 0.03)",267976,1.8091,4.3386,3.2886
+O25 as published (in sample),Rrs,"B_p[0.03, inf)",7816,3.2333,4.2035,3.1725
+O25 as published (in sample),Rrs,"λ[350, 400)",400000,2.7800,7.4337,4.7199
+O25 as published (in sample),Rrs,"λ[400, 450)",400000,1.7859,6.1171,3.8884
+O25 as published (in sample),Rrs,"λ[450, 500)",400000,1.2225,4.6901,3.0602
+O25 as published (in sample),Rrs,"λ[500, 550)",400000,2.2258,5.4679,3.4125
+O25 as published (in sample),Rrs,"λ[550, 600)",400000,3.0770,8.4649,4.9947
+O25 as published (in sample),Rrs,"λ[600, 650)",400000,4.4388,12.7007,7.1916
+O25 as published (in sample),Rrs,"λ[650, 700)",400000,5.0892,14.3174,8.1096
+O25 as published (in sample),Rrs,"λ[700, 750)",400000,5.8345,16.4372,9.3312
+O25 as published (in sample),Rrs,"λ[750, 801)",408000,6.2176,17.1972,9.8268
+O25 as published (in sample),Rrs,class 1,126280,3.6162,9.0284,5.4811
+O25 as published (in sample),Rrs,class 2,50512,3.2422,11.7565,7.0503
+O25 as published (in sample),Rrs,class 3,642224,3.5938,12.4337,6.9009
+O25 as published (in sample),Rrs,class 4,494296,4.5381,15.4317,8.3540
+O25 as published (in sample),Rrs,class 5,75768,2.8166,5.3574,3.7207
+O25 as published (in sample),Rrs,class 6,147928,5.1426,12.7255,7.5302
+O25 as published (in sample),Rrs,class 7,490688,1.9094,5.6930,3.8229
+O25 as published (in sample),Rrs,class 8,790152,1.7626,8.1668,4.6201
+O25 as published (in sample),Rrs,class 9,292248,6.9719,16.0150,9.6184
+O25 as published (in sample),Rrs,class 10,241736,4.7225,14.4339,8.0634
+O25 as published (in sample),Rrs,class 11,144320,3.0556,10.4764,6.0409
+O25 as published (in sample),Rrs,class 12,111848,2.5499,5.8081,3.8782
+ZTT (PB24_nadir),Rrs,window,3608000,4.9139,23.0626,17529.3118
+ZTT (PB24_nadir),Rrs,theta_s 0,451000,4.4159,27.1516,95.1001
+ZTT (PB24_nadir),Rrs,theta_s 10,451000,4.2793,24.0391,144.1232
+ZTT (PB24_nadir),Rrs,theta_s 20,451000,3.6324,21.6138,230.4309
+ZTT (PB24_nadir),Rrs,theta_s 30,451000,3.5111,21.1363,3432.9745
+ZTT (PB24_nadir),Rrs,theta_s 40,451000,4.4159,22.4014,2959.0134
+ZTT (PB24_nadir),Rrs,theta_s 50,451000,6.0314,23.6501,5248.9846
+ZTT (PB24_nadir),Rrs,theta_s 60,451000,5.9160,23.2587,46873.4472
+ZTT (PB24_nadir),Rrs,theta_s 70,451000,5.5579,21.2503,14591.7205
+ZTT (PB24_nadir),Rrs,theta_s 80,451000,5.8084,19.9242,101977.7202
+ZTT (PB24_nadir),Rrs,theta_s 87.75,451000,11.1825,30.3754,71181.9181
+ZTT (PB24_nadir),Rrs,"Rrs[0, 0.0001)",639736,1.4252,4.6195,2.5619
+ZTT (PB24_nadir),Rrs,"Rrs[0.0001, 0.0003)",399146,2.3331,5.4275,3.2778
+ZTT (PB24_nadir),Rrs,"Rrs[0.0003, 0.001)",404642,5.6931,9.6063,6.3043
+ZTT (PB24_nadir),Rrs,"Rrs[0.001, 0.003)",534983,7.8525,15.9069,9.9715
+ZTT (PB24_nadir),Rrs,"Rrs[0.003, 0.01)",970933,7.0731,22.7046,13.0823
+ZTT (PB24_nadir),Rrs,"Rrs[0.01, 0.03)",490172,11.2589,34.5769,206.9106
+ZTT (PB24_nadir),Rrs,"Rrs[0.03, 0.06)",116600,59.0523,2127.6214,1159.1609
+ZTT (PB24_nadir),Rrs,"Rrs[0.06, inf)",51788,1317.4111,4695.1395,146301.4782
+ZTT (PB24_nadir),Rrs,"bb/a[0, 0.001)",406736,1.2370,4.7495,2.3559
+ZTT (PB24_nadir),Rrs,"bb/a[0.001, 0.01)",751808,2.4070,5.7812,3.4329
+ZTT (PB24_nadir),Rrs,"bb/a[0.01, 0.1)",1141632,7.3692,16.7442,10.1030
+ZTT (PB24_nadir),Rrs,"bb/a[0.1, 0.5946)",1141840,8.3407,28.5108,160.6755
+ZTT (PB24_nadir),Rrs,"bb/a[0.5946, 2)",143976,79.5901,2240.5427,1363.7692
+ZTT (PB24_nadir),Rrs,"bb/a[2, inf)",22008,1621.9936,8744.8749,224413.8144
+ZTT (PB24_nadir),Rrs,"eta_bb[0, 0.01)",433304,21.1587,1357.0194,50581.4993
+ZTT (PB24_nadir),Rrs,"eta_bb[0.01, 0.1)",793056,10.6406,28.3395,248.4656
+ZTT (PB24_nadir),Rrs,"eta_bb[0.1, 0.5)",1251960,4.6337,14.3771,44.7217
+ZTT (PB24_nadir),Rrs,"eta_bb[0.5, 0.9)",947352,1.8072,6.0582,3.8689
+ZTT (PB24_nadir),Rrs,"eta_bb[0.9, inf)",182328,2.3908,7.4084,4.3223
+ZTT (PB24_nadir),Rrs,"B_p[0, 0.003)",9584,3.4682,27.6492,14.6801
+ZTT (PB24_nadir),Rrs,"B_p[0.003, 0.005)",38192,3.6247,17.1763,12.0981
+ZTT (PB24_nadir),Rrs,"B_p[0.005, 0.01)",399824,5.1213,18.0326,8018.8980
+ZTT (PB24_nadir),Rrs,"B_p[0.01, 0.02)",2884608,5.3265,24.7161,19375.8052
+ZTT (PB24_nadir),Rrs,"B_p[0.02, 0.03)",267976,1.8347,7.3315,4.7245
+ZTT (PB24_nadir),Rrs,"B_p[0.03, inf)",7816,2.0291,7.3898,3.7556
+ZTT (PB24_nadir),Rrs,"λ[350, 400)",400000,6.2286,21.0944,84.1025
+ZTT (PB24_nadir),Rrs,"λ[400, 450)",400000,5.5350,20.6732,286.5856
+ZTT (PB24_nadir),Rrs,"λ[450, 500)",400000,4.5339,34.5982,5600.0160
+ZTT (PB24_nadir),Rrs,"λ[500, 550)",400000,7.6100,27.8729,5342.1112
+ZTT (PB24_nadir),Rrs,"λ[550, 600)",400000,9.1275,32.1223,8051.9295
+ZTT (PB24_nadir),Rrs,"λ[600, 650)",400000,5.4499,25.4013,49755.1833
+ZTT (PB24_nadir),Rrs,"λ[650, 700)",400000,4.2432,20.2316,9989.0833
+ZTT (PB24_nadir),Rrs,"λ[700, 750)",400000,2.5488,14.8179,2126.5845
+ZTT (PB24_nadir),Rrs,"λ[750, 801)",408000,2.6696,12.3296,8100.6520
+ZTT (PB24_nadir),Rrs,class 1,126280,17.2105,33.7218,336.7240
+ZTT (PB24_nadir),Rrs,class 2,50512,1004.8230,4012.9380,148081.9384
+ZTT (PB24_nadir),Rrs,class 3,642224,2.7930,8.2569,5.3831
+ZTT (PB24_nadir),Rrs,class 4,494296,7.2445,16.5463,10.2920
+ZTT (PB24_nadir),Rrs,class 5,75768,27.2048,1610.4318,3359.4982
+ZTT (PB24_nadir),Rrs,class 6,147928,14.6864,26.9337,18.5976
+ZTT (PB24_nadir),Rrs,class 7,490688,1.7758,6.7636,4.5927
+ZTT (PB24_nadir),Rrs,class 8,790152,1.8534,6.4396,3.7881
+ZTT (PB24_nadir),Rrs,class 9,292248,8.3505,18.9348,12.2704
+ZTT (PB24_nadir),Rrs,class 10,241736,14.1407,29.6258,205.6008
+ZTT (PB24_nadir),Rrs,class 11,144320,22.2085,59.5622,442.2161
+ZTT (PB24_nadir),Rrs,class 12,111848,28.2528,1662.0689,974.5273
+standard Gordon,Rrs,window,3608000,6.5335,17.3851,10.2528
+standard Gordon,Rrs,theta_s 0,451000,7.3719,17.4818,10.4921
+standard Gordon,Rrs,theta_s 10,451000,7.2569,17.6191,10.4782
+standard Gordon,Rrs,theta_s 20,451000,7.0942,17.6156,10.4261
+standard Gordon,Rrs,theta_s 30,451000,6.8842,17.5972,10.3677
+standard Gordon,Rrs,theta_s 40,451000,6.5069,17.4743,10.2721
+standard Gordon,Rrs,theta_s 50,451000,6.1365,17.0432,10.1289
+standard Gordon,Rrs,theta_s 60,451000,5.7874,16.5337,10.0614
+standard Gordon,Rrs,theta_s 70,451000,5.3874,17.1239,9.7747
+standard Gordon,Rrs,theta_s 80,451000,4.7682,20.0635,10.7145
+standard Gordon,Rrs,theta_s 87.75,451000,5.2916,16.2094,9.5647
+standard Gordon,Rrs,"Rrs[0, 0.0001)",639736,8.0054,15.8910,9.8976
+standard Gordon,Rrs,"Rrs[0.0001, 0.0003)",399146,9.5227,18.6108,11.5920
+standard Gordon,Rrs,"Rrs[0.0003, 0.001)",404642,11.5176,18.0098,12.3223
+standard Gordon,Rrs,"Rrs[0.001, 0.003)",534983,6.1596,13.9899,8.3976
+standard Gordon,Rrs,"Rrs[0.003, 0.01)",970933,2.5724,7.4589,4.4763
+standard Gordon,Rrs,"Rrs[0.01, 0.03)",490172,8.4005,18.5133,11.3338
+standard Gordon,Rrs,"Rrs[0.03, 0.06)",116600,20.2586,24.6184,20.4052
+standard Gordon,Rrs,"Rrs[0.06, inf)",51788,24.1800,30.1926,25.1778
+standard Gordon,Rrs,"bb/a[0, 0.001)",406736,7.2598,13.6952,8.7049
+standard Gordon,Rrs,"bb/a[0.001, 0.01)",751808,10.0776,18.2138,11.7091
+standard Gordon,Rrs,"bb/a[0.01, 0.1)",1141632,6.1032,15.0976,8.8355
+standard Gordon,Rrs,"bb/a[0.1, 0.5946)",1141840,3.5380,15.4965,8.3226
+standard Gordon,Rrs,"bb/a[0.5946, 2)",143976,20.6182,24.9309,20.3887
+standard Gordon,Rrs,"bb/a[2, inf)",22008,27.0481,33.1691,28.0465
+standard Gordon,Rrs,"eta_bb[0, 0.01)",433304,15.7512,24.2092,16.7141
+standard Gordon,Rrs,"eta_bb[0.01, 0.1)",793056,13.6421,19.2211,13.7329
+standard Gordon,Rrs,"eta_bb[0.1, 0.5)",1251960,5.5253,12.8028,7.6577
+standard Gordon,Rrs,"eta_bb[0.5, 0.9)",947352,2.9036,9.3580,5.2429
+standard Gordon,Rrs,"eta_bb[0.9, inf)",182328,5.1079,12.1034,7.1038
+standard Gordon,Rrs,"B_p[0, 0.003)",9584,2.9080,11.1611,6.4520
+standard Gordon,Rrs,"B_p[0.003, 0.005)",38192,7.0684,16.8543,10.3084
+standard Gordon,Rrs,"B_p[0.005, 0.01)",399824,7.5836,19.2387,11.3801
+standard Gordon,Rrs,"B_p[0.01, 0.02)",2884608,6.6448,17.5040,10.3623
+standard Gordon,Rrs,"B_p[0.02, 0.03)",267976,4.9379,11.5504,6.8151
+standard Gordon,Rrs,"B_p[0.03, inf)",7816,9.0281,15.4462,10.4100
+standard Gordon,Rrs,"λ[350, 400)",400000,3.3929,11.4457,6.6527
+standard Gordon,Rrs,"λ[400, 450)",400000,2.8764,13.4498,7.2648
+standard Gordon,Rrs,"λ[450, 500)",400000,3.2766,15.8909,8.2997
+standard Gordon,Rrs,"λ[500, 550)",400000,5.0580,17.5897,9.5253
+standard Gordon,Rrs,"λ[550, 600)",400000,6.6840,18.2673,10.3843
+standard Gordon,Rrs,"λ[600, 650)",400000,8.7581,15.9658,10.9080
+standard Gordon,Rrs,"λ[650, 700)",400000,9.7130,17.0139,11.4509
+standard Gordon,Rrs,"λ[700, 750)",400000,11.1632,18.6703,12.5938
+standard Gordon,Rrs,"λ[750, 801)",408000,11.9286,19.1990,13.0977
+standard Gordon,Rrs,class 1,126280,10.3771,20.5698,12.8776
+standard Gordon,Rrs,class 2,50512,22.8357,30.2969,23.5268
+standard Gordon,Rrs,class 3,642224,4.8756,13.5793,7.8316
+standard Gordon,Rrs,class 4,494296,8.1125,16.7282,10.5520
+standard Gordon,Rrs,class 5,75768,17.9489,24.4527,17.8431
+standard Gordon,Rrs,class 6,147928,8.6854,18.1583,11.0360
+standard Gordon,Rrs,class 7,490688,5.5838,11.6061,7.1724
+standard Gordon,Rrs,class 8,790152,3.1904,9.6568,5.4751
+standard Gordon,Rrs,class 9,292248,9.8434,18.9750,12.1197
+standard Gordon,Rrs,class 10,241736,11.3596,18.5649,12.4328
+standard Gordon,Rrs,class 11,144320,13.4794,20.0622,14.0407
+standard Gordon,Rrs,class 12,111848,18.2883,24.2719,17.9730
+"node table, P0",rrs,window,3608000,2.2306,6.3003,3.7264
+"node table, P0",rrs,theta_s 0,451000,2.9951,6.7124,4.0285
+"node table, P0",rrs,theta_s 10,451000,2.7940,6.0510,3.6745
+"node table, P0",rrs,theta_s 20,451000,2.1332,4.5959,2.9140
+"node table, P0",rrs,theta_s 30,451000,1.1974,3.4232,2.1952
+"node table, P0",rrs,theta_s 40,451000,1.4412,3.4388,2.2998
+"node table, P0",rrs,theta_s 50,451000,2.3024,5.2120,3.2670
+"node table, P0",rrs,theta_s 60,451000,2.6553,7.2468,4.2142
+"node table, P0",rrs,theta_s 70,451000,3.7058,10.1526,5.8589
+"node table, P0",rrs,theta_s 80,451000,10.8564,24.0414,14.7068
+"node table, P0",rrs,theta_s 87.75,451000,7.2637,28.9690,15.4617
+"node table, P1",rrs,window,3608000,1.8528,7.1201,4.0284
+"node table, P1",rrs,theta_s 0,451000,1.2393,3.3078,2.0872
+"node table, P1",rrs,theta_s 10,451000,1.1466,3.4506,2.1108
+"node table, P1",rrs,theta_s 20,451000,1.3973,4.0635,2.4115
+"node table, P1",rrs,theta_s 30,451000,1.8062,4.9789,2.9382
+"node table, P1",rrs,theta_s 40,451000,2.3628,6.7167,3.9110
+"node table, P1",rrs,theta_s 50,451000,2.6480,8.3307,4.7070
+"node table, P1",rrs,theta_s 60,451000,2.7992,9.4916,5.2684
+"node table, P1",rrs,theta_s 70,451000,3.6332,11.5428,6.4306
+"node table, P1",rrs,theta_s 80,451000,9.8294,23.6021,14.0605
+"node table, P1",rrs,theta_s 87.75,451000,7.3563,28.8230,15.4544
+"node table, P2",rrs,window,3608000,1.6771,4.0113,2.7224
+"node table, P2",rrs,theta_s 0,451000,1.6418,3.7370,2.3647
+"node table, P2",rrs,theta_s 10,451000,1.5813,3.6016,2.3025
+"node table, P2",rrs,theta_s 20,451000,1.5964,3.5669,2.3368
+"node table, P2",rrs,theta_s 30,451000,1.6153,3.5742,2.4129
+"node table, P2",rrs,theta_s 40,451000,1.6437,3.7692,2.5953
+"node table, P2",rrs,theta_s 50,451000,1.6048,3.9721,2.7662
+"node table, P2",rrs,theta_s 60,451000,1.6391,4.3845,2.9775
+"node table, P2",rrs,theta_s 70,451000,2.3688,5.6165,3.7231
+"node table, P2",rrs,theta_s 80,451000,7.6932,12.4770,8.6205
+"node table, P2",rrs,theta_s 87.75,451000,8.3903,17.8304,10.6355
+"node table, P0c",rrs,window,3608000,3.5551,12.7428,7.1585
+"node table, P0c",rrs,theta_s 0,451000,2.6953,7.2599,4.1758
+"node table, P0c",rrs,theta_s 10,451000,2.6914,7.7133,4.3911
+"node table, P0c",rrs,theta_s 20,451000,3.0155,8.9248,5.0463
+"node table, P0c",rrs,theta_s 30,451000,3.4621,10.5564,5.9205
+"node table, P0c",rrs,theta_s 40,451000,4.1010,13.1372,7.2959
+"node table, P0c",rrs,theta_s 50,451000,4.4986,15.2097,8.3369
+"node table, P0c",rrs,theta_s 60,451000,4.5018,16.7195,9.0624
+"node table, P0c",rrs,theta_s 70,451000,5.1049,19.1274,10.3852
+"node table, P0c",rrs,theta_s 80,451000,12.3118,32.7489,18.9397
+"node table, P0c",rrs,theta_s 87.75,451000,7.3185,37.4249,19.9109
+"node table, P1c",rrs,window,3608000,2.2779,7.7829,4.4794
+"node table, P1c",rrs,theta_s 0,451000,1.6919,4.6879,2.6976
+"node table, P1c",rrs,theta_s 10,451000,1.6671,4.8254,2.7748
+"node table, P1c",rrs,theta_s 20,451000,1.8890,5.4320,3.1263
+"node table, P1c",rrs,theta_s 30,451000,2.1757,6.2898,3.6290
+"node table, P1c",rrs,theta_s 40,451000,2.5837,7.8455,4.4723
+"node table, P1c",rrs,theta_s 50,451000,2.8029,9.1764,5.1337
+"node table, P1c",rrs,theta_s 60,451000,2.8950,10.1435,5.5912
+"node table, P1c",rrs,theta_s 70,451000,3.6993,12.1297,6.7068
+"node table, P1c",rrs,theta_s 80,451000,9.8597,24.1310,14.3008
+"node table, P1c",rrs,theta_s 87.75,451000,7.3416,29.3165,15.7158
+"node table, P2c",rrs,window,3608000,1.6458,3.9538,2.7675
+"node table, P2c",rrs,theta_s 0,451000,1.6464,3.7261,2.3522
+"node table, P2c",rrs,theta_s 10,451000,1.5853,3.6020,2.2942
+"node table, P2c",rrs,theta_s 20,451000,1.5984,3.5710,2.3370
+"node table, P2c",rrs,theta_s 30,451000,1.6078,3.5838,2.4294
+"node table, P2c",rrs,theta_s 40,451000,1.6080,3.7415,2.6462
+"node table, P2c",rrs,theta_s 50,451000,1.5455,3.8810,2.8514
+"node table, P2c",rrs,theta_s 60,451000,1.5216,4.2993,3.0763
+"node table, P2c",rrs,theta_s 70,451000,2.2157,5.6068,3.8098
+"node table, P2c",rrs,theta_s 80,451000,7.6646,12.2532,8.6549
+"node table, P2c",rrs,theta_s 87.75,451000,8.3391,17.6577,10.5700
+"node table, PACE",rrs,window,3608000,4.1727,8.5775,5.3808
+"node table, PACE",rrs,theta_s 0,451000,5.3381,10.7108,6.6373
+"node table, PACE",rrs,theta_s 10,451000,5.1459,10.1911,6.3517
+"node table, PACE",rrs,theta_s 20,451000,4.6052,8.9738,5.6424
+"node table, PACE",rrs,theta_s 30,451000,3.7136,8.0943,4.8995
+"node table, PACE",rrs,theta_s 40,451000,2.5884,7.5845,4.2863
+"node table, PACE",rrs,theta_s 50,451000,3.4415,7.0215,4.3381
+"node table, PACE",rrs,theta_s 60,451000,4.4944,6.4875,4.6191
+"node table, PACE",rrs,theta_s 70,451000,5.0523,8.6373,5.7318
+"node table, PACE",rrs,theta_s 80,451000,10.1563,20.7511,13.1297
+"node table, PACE",rrs,theta_s 87.75,451000,8.2042,26.8633,14.9518
+"node table, PACE5",rrs,window,3608000,2.0186,6.5403,3.7537
+"node table, PACE5",rrs,theta_s 0,451000,1.3651,3.6524,2.2281
+"node table, PACE5",rrs,theta_s 10,451000,1.4455,3.7630,2.2882
+"node table, PACE5",rrs,theta_s 20,451000,1.7138,4.1919,2.5533
+"node table, PACE5",rrs,theta_s 30,451000,2.0432,4.8859,2.9708
+"node table, PACE5",rrs,theta_s 40,451000,2.4149,6.2300,3.7109
+"node table, PACE5",rrs,theta_s 50,451000,2.5874,7.4999,4.3255
+"node table, PACE5",rrs,theta_s 60,451000,2.6281,8.3934,4.7186
+"node table, PACE5",rrs,theta_s 70,451000,3.4247,10.0727,5.6950
+"node table, PACE5",rrs,theta_s 80,451000,9.1786,20.4046,12.2649
+"node table, PACE5",rrs,theta_s 87.75,451000,7.4215,26.6880,14.3413
+"node table, P2, OLCI bands",rrs,window,3608000,1.7930,4.0029,2.7621
+"node table, P2, OLCI bands",rrs,theta_s 0,451000,1.7777,3.6999,2.4089
+"node table, P2, OLCI bands",rrs,theta_s 10,451000,1.7366,3.5738,2.3587
+"node table, P2, OLCI bands",rrs,theta_s 20,451000,1.7511,3.5508,2.3954
+"node table, P2, OLCI bands",rrs,theta_s 30,451000,1.7526,3.5720,2.4742
+"node table, P2, OLCI bands",rrs,theta_s 40,451000,1.7690,3.7874,2.6571
+"node table, P2, OLCI bands",rrs,theta_s 50,451000,1.7098,4.0060,2.8178
+"node table, P2, OLCI bands",rrs,theta_s 60,451000,1.6737,4.3306,2.9885
+"node table, P2, OLCI bands",rrs,theta_s 70,451000,2.4030,5.5379,3.7249
+"node table, P2, OLCI bands",rrs,theta_s 80,451000,7.7050,12.6362,8.6644
+"node table, P2, OLCI bands",rrs,theta_s 87.75,451000,8.3226,18.2073,10.7279
+"node table, P0c, OLCI bands",rrs,window,3608000,3.8576,12.8677,7.2624
+"node table, P0c, OLCI bands",rrs,theta_s 0,451000,2.6644,7.1221,4.1487
+"node table, P0c, OLCI bands",rrs,theta_s 10,451000,2.8789,7.6171,4.4246
+"node table, P0c, OLCI bands",rrs,theta_s 20,451000,3.3217,8.8344,5.1107
+"node table, P0c, OLCI bands",rrs,theta_s 30,451000,3.8407,10.5008,6.0186
+"node table, P0c, OLCI bands",rrs,theta_s 40,451000,4.5552,13.1198,7.4187
+"node table, P0c, OLCI bands",rrs,theta_s 50,451000,4.9363,15.2393,8.4831
+"node table, P0c, OLCI bands",rrs,theta_s 60,451000,4.8945,16.8192,9.2238
+"node table, P0c, OLCI bands",rrs,theta_s 70,451000,5.4769,19.1697,10.5228
+"node table, P0c, OLCI bands",rrs,theta_s 80,451000,12.9108,32.7481,19.1592
+"node table, P0c, OLCI bands",rrs,theta_s 87.75,451000,7.5478,37.6901,20.1374
+O25 as published (in sample),rrs,window,3608000,3.9197,13.0159,7.3466
+O25 as published (in sample),rrs,theta_s 0,451000,2.7120,7.2415,4.2171
+O25 as published (in sample),rrs,theta_s 10,451000,2.9304,7.7421,4.4957
+O25 as published (in sample),rrs,theta_s 20,451000,3.3782,8.9660,5.1858
+O25 as published (in sample),rrs,theta_s 30,451000,3.8999,10.6373,6.0966
+O25 as published (in sample),rrs,theta_s 40,451000,4.6137,13.2831,7.5107
+O25 as published (in sample),rrs,theta_s 50,451000,5.0023,15.4308,8.5899
+O25 as published (in sample),rrs,theta_s 60,451000,4.9534,16.9877,9.3180
+O25 as published (in sample),rrs,theta_s 70,451000,5.5352,19.3363,10.6164
+O25 as published (in sample),rrs,theta_s 80,451000,12.9777,32.8198,19.2101
+O25 as published (in sample),rrs,theta_s 87.75,451000,7.5526,37.6872,20.1419
+"node table, P2, fitted to rrs",rrs,window,3608000,1.3678,5.1649,3.2050
+"node table, P2, fitted to rrs",rrs,theta_s 0,451000,0.8951,3.4353,2.1724
+"node table, P2, fitted to rrs",rrs,theta_s 10,451000,0.8843,3.6195,2.2677
+"node table, P2, fitted to rrs",rrs,theta_s 20,451000,0.9689,3.9471,2.4627
+"node table, P2, fitted to rrs",rrs,theta_s 30,451000,1.1496,4.4086,2.7397
+"node table, P2, fitted to rrs",rrs,theta_s 40,451000,1.5683,5.1857,3.2265
+"node table, P2, fitted to rrs",rrs,theta_s 50,451000,2.0101,5.8461,3.6677
+"node table, P2, fitted to rrs",rrs,theta_s 60,451000,2.4004,6.3972,4.0642
+"node table, P2, fitted to rrs",rrs,theta_s 70,451000,2.6528,6.6954,4.2855
+"node table, P2, fitted to rrs",rrs,theta_s 80,451000,2.5272,6.4736,4.1216
+"node table, P2, fitted to rrs",rrs,theta_s 87.75,451000,2.2322,5.9231,3.7272
+ZTT (PB24_nadir),rrs,window,3608000,4.3573,21.2333,61.4272
+ZTT (PB24_nadir),rrs,theta_s 0,451000,3.4161,24.6598,24.6003
+ZTT (PB24_nadir),rrs,theta_s 10,451000,3.4461,21.8398,33.4365
+ZTT (PB24_nadir),rrs,theta_s 20,451000,3.3026,19.6357,44.9976
+ZTT (PB24_nadir),rrs,theta_s 30,451000,3.1197,19.2388,55.4634
+ZTT (PB24_nadir),rrs,theta_s 40,451000,3.5660,20.4335,64.0174
+ZTT (PB24_nadir),rrs,theta_s 50,451000,5.6455,21.7914,71.0646
+ZTT (PB24_nadir),rrs,theta_s 60,451000,6.1082,21.8817,78.6495
+ZTT (PB24_nadir),rrs,theta_s 70,451000,6.3871,20.2142,89.5997
+ZTT (PB24_nadir),rrs,theta_s 80,451000,9.1447,18.7118,103.8905
+ZTT (PB24_nadir),rrs,theta_s 87.75,451000,12.0775,26.5438,113.7820
+standard Gordon,rrs,window,3608000,6.5224,17.5371,10.1536
+standard Gordon,rrs,theta_s 0,451000,7.5670,18.8104,10.9825
+standard Gordon,rrs,theta_s 10,451000,7.3823,18.8210,10.9231
+standard Gordon,rrs,theta_s 20,451000,7.1713,18.6091,10.7867
+standard Gordon,rrs,theta_s 30,451000,6.9317,18.2870,10.5874
+standard Gordon,rrs,theta_s 40,451000,6.4476,17.7536,10.2205
+standard Gordon,rrs,theta_s 50,451000,6.0289,16.8731,9.6868
+standard Gordon,rrs,theta_s 60,451000,5.6206,16.0192,9.2005
+standard Gordon,rrs,theta_s 70,451000,5.2102,14.7209,8.5704
+standard Gordon,rrs,theta_s 80,451000,4.7480,14.9469,8.0365
+standard Gordon,rrs,theta_s 87.75,451000,5.1018,13.4674,8.0357

@@ -1,7 +1,7 @@
 # Elastic RT Implementation Record
 
-**Version:** 0.32
-**Date:** 2026-08-13
+**Version:** 0.34
+**Date:** 2026-10-31
 **Authors:** JXP and Claude
 
 **Status:** living document — updated as each milestone is implemented.
@@ -31,6 +31,7 @@ every bump.
 | **M3** | Residual emulator + hybrid | ✅ done | `robust.rt.{emulator,hybrid}` |
 | **M4** | Validation (*prototype done*) | ✅ done — **the Week-1 prototype is complete** | `robust.rt.validation`, `robust.rt.baselines`, `design/py/run_validation.py` |
 | **M5** | Beyond week 1 (PB24: phase function + BRDF) | 🟡 **complete** — tasks 0–16 done; task 11 **failed its gate** and no PB24 weights ship (§7.14, `design/m5_report.md`) | `robust.rt.conventions` (grids), `robust.rt.data.pb24` |
+| **M7** | ZTT refit to L23 — "ZTT (L23 µ∞)" | ✅ **complete** — acceptance gate passed (held-out 2.91/2.56/3.18% vs 4.26/4.67/8.11%); `rrs_ZTT` defaults to "ZTT (L23 µ∞)"; hybrid pinned to TT2017 (§7b) | `robust.rt.ztt` (variants), `robust.rt.data.l23` (profiles) |
 
 Legend: ✅ done · 🟡 in progress · ⬜ not started.
 
@@ -1858,6 +1859,26 @@ verified still to pass neither. The table ships as `robust/rt/files/surface_pb24
 
 **Tests: +12**, suite **358 passed**, ruff clean.
 
+> **Correction note (2026-11-04, M8 task 4; `rt_fit_pb24.md` Q9c).** The pairing
+> this section fitted and refuted is backwards. PB24 tabulates `rrs` (and `Q`) at
+> the **in-water** angle and `Rrs` at the above-water one, so `Rrs(θ)` pairs with
+> `rrs` at the Snell angle `asin(sin θ / 1.34)`, not at the same nominal `θ`. The
+> `rrs × Q = R` check cannot decide the question (`Q` is tabulated per in-water
+> direction too, so the identity holds in any direction), and the refuted
+> "refracted pairing" probe interpolated in the wrong direction. Measured
+> correctly (M8 task 3, all 5000 realisations), `Rrs(θ)/rrs(θ_w)` normalised at
+> nadir follows the flat-surface Fresnel `T(θ)/T(0)` to within 0.1–3.3% (median)
+> out to 70°. Consequences: (i) "A falls from 0.53 to 0.34" and the **"7.2×
+> better"** gain at θv = 60° are mostly surface physics (Fresnel transmittance)
+> seen through the mismatch — correctly paired, Lee's nadir constants err 6.8%
+> at θv = 60°, not 33%, and the shipped table errs 16%, worse than no table;
+> (ii) the "all three angles earn their place" and "a table beats a smooth
+> function" findings were measured on the mismatch and are not evidence about
+> the surface; (iii) `surface_pb24.npz` stays loadable (and is still what
+> `rrs_to_Rrs(..., geometry=...)` defaults to) but is documented as superseded;
+> M8 task 4's `conventions.FresnelTransfer` is the physical two-number
+> replacement (§7c.4).
+
 ### 7.11 Task 8 as built — O25 over the full geometry
 
 `O25Table` holds the four coefficients on the whole `(theta_s, theta_v, dphi)` grid;
@@ -1971,6 +1992,17 @@ markdown and CSV of one run are checked against each other row by row — the st
 lesson, enforced.
 
 **Tests: +6**, suite **374 passed**, ruff clean.
+
+> **Correction note (2026-11-04, M8 task 4; `rt_fit_pb24.md` Q9).** Every PB24
+> number in this section is on M5's pairing of `Rrs(θ)` with `rrs` at the same
+> nominal `θ` (see the note closing §7.10): the ZTT rows read the in-water
+> angle as the view zenith, and **O25's 6.53 / 6.02 / 22.46%** were scored in
+> `rrs` *through the mismatched §7.10 table*, so they charge O25 with a
+> transfer error that is not O25's. ψ is also on the unrefracted angle: with
+> `theta_v` refracted (M8 task 4) the window's minimum ψ is 90.9°, not ~44–65°,
+> 25% of it lies below 134° (not 42%) and 4.8% below Ψ_KLu's sign flip (not
+> 16%). These numbers are redone on correctly paired data, against the
+> published O25 as well as the refit, in M8 task 6; quote those, not these.
 
 ### 7.13 Task 10 as built — the envelope belongs to the model
 
@@ -2288,6 +2320,2183 @@ The scale problem the review raised — `fit()` is full-batch and PB24 is 83× L
 
 ---
 
+## 7b. M7 — ZTT refit to L23
+
+*Status: ✅ complete 2026-10-31 (tasks 1–7, §7b.5–11); the acceptance gate
+passed (§7b.10). Decisions Q1–Q12 and their
+reasoning are in [`claude_prompts/RT/rt_fit_ztt.md`](../claude_prompts/RT/rt_fit_ztt.md);
+design [`rt_elastic_model.md`](rt_elastic_model.md) §4.6; tasks in the coding plan's
+M7.*
+
+### 7b.1 Why now, and why L23
+
+§7.16 closed the µ∞ question **for PB24**: it has only surface K's, so it holds
+no asymptotic quantity. L23's `_profile.nc` files, which no loader has read until
+now, do. They tabulate `Ed_z, Eu_z, Eo_z, Eod_z, Eou_z, Lu_z, KEd_z, KEu_z,
+KLu_z, md_z, mu_z` at 61 depths (−1, 0, 0.1 … 1 m, then 1 m steps to 50 m), about
+727 MB per file.
+
+### 7b.2 Measured before any build (scratch scripts, 2026-10-30)
+
+| check | result |
+|---|---|
+| Gershun at 50 m, `(Ed−Eu)/Eo` vs `a/KEd` | median ratio 0.9999 |
+| `md_z(0⁻)` vs `Ed/Eod` at 0⁻ | identical (it *is* µd) |
+| KEd, KEu, KLu within 1% of each other at 50 m | 63% / 82% / 56% of (scene, λ) at 0° / 30° / 60° |
+| median \|µ(50 m, 60°)/µ(50 m, 0°) − 1\| | **9.8%**, so 50 m is often **not** asymptotic: µ∞ needs a depth→∞ extrapolation shared across zeniths |
+| TT2017 µ∞ / L23 µ(50 m, 0°) | median 1.000; 16–84%: 0.975–1.035 |
+| naive Eq. (8) LSQ on "converged" 0° points | MAPE 0.57%, max 92% (the non-asymptotic tail) |
+| ZTT µd / L23 µd(0⁻), median | 0.981 / 0.999 / **1.087** at 0° / 30° / 60° |
+| L23 µd(60°)/µd(0°) across scenes | 0.787–0.820 (Eq. 14's factorization holds to ±2%) |
+| `bbph/bph`, `bbd/bd` | 0.0100 and 0.0180, constant to 1e-6: two FF components (Loisel et al. 2023 §2) |
+| L23 domain | bb/a 1.1e-4–0.59; η_bb 0.017–0.97 |
+
+### 7b.3 Decisions (Q1–Q12)
+
+- **µ∞ default is physical** (from profiles); the closure fit ships as
+  `mu_inf_model="l23_closure"` (Q1).
+- **The hybrid pins to its training backbone**: each learned artefact records
+  its variant, and existing files default to `tt2017`. Retraining comes later
+  (Q2a).
+- **Clamp** log(bb/a) and log η_bb to the fitted box (Q3).
+- **Refit both µ∞ and M*_d** (Q4), with M*_d **jointly with** a two-coefficient
+  atmospheric correction c(θs′) on TT's M⁺_d (Q10b).
+- **L23's own FF phase function** in the L23 variant, falling back silently to
+  Sullivan when `PhaseParams` lacks the FF fields (Q5, Q9). The FF (n, µ)
+  convention is assumed to be HydroLight's (Mobley et al. 2002), since L23 does
+  not state it (Q8).
+- **Ψ_KLu is a diagnostic only** (Q11). **PB24** gets a µd/Ψ_KLu re-check if
+  the new download lands at `$OS_COLOR/SD/v5`; µ∞ from PB24 only if it has
+  profiles (Q12).
+- **Names:** "ZTT (L23 µ∞)", "ZTT (TT2017 µ∞)"; "ZTT 2018" reserved (Q7).
+
+### 7b.4 Interaction with the `forward` freeze (§8.0)
+
+Appending `PhaseParams.ff_B` / `ff_weight` (default `None`) and keyword-only
+arguments to `rrs_ZTT` is **permitted**. Changing what `forward(mode="ztt")`
+returns, by moving the backbone default, counts as *changing what an existing
+default does*. So it is done deliberately: the pinned `mode="ztt"` values are
+re-baselined in the same change, and the hybrid's pinned values must not move.
+
+### 7b.5 Task 1 as built — the profile product, and why it cannot supply µ∞ alone
+
+**Built.** In `robust/rt/data/l23.py` (new section "depth profiles (M7)"):
+
+- `load_mu_profiles(zenith, ...)` returns µ(z) = (Ed − Eu)/Eo at every depth.
+  This is item (a). Irradiances below `PROFILE_E_MIN = 1e-30` come back as NaN.
+- `build_profile_product(...)` returns an `L23ProfileProduct` with, per
+  (scene, λ): `z_deep` (the deepest depth usable at *every* zenith), `mu_deep`
+  (per zenith), `spread` across zeniths, `flag`, `mu_inf` (finite only where
+  asymptotic), `mu_d0` = `md_z(0⁻)`, and `KLu0` = `KLu_z(0⁻)` (per zenith).
+- `save_profile_product` / `load_profile_product` write and read the cache
+  atomically, with a JSON provenance header and no timestamp, so a rebuild is
+  bit-identical. A stale `PROFILE_PRODUCT_VERSION` is refused.
+- `default_profile_product_path()` is
+  `$OS_COLOR/Loisel2023/derived/l23_profile_product_v1.npz` (12.8 MB, next to
+  the data, not committed).
+- The profile reader seam is `(x, zenith, fields, depths) -> dict`. It reads
+  only the named fields and depths (`isel` before `.data`). The full build
+  takes 7 s.
+- `write_profile_fixture` / `profile_npz_reader` serve a committed fixture,
+  `robust/tests/files/l23_profile_fixture.npz` (556 kB: 16 scenes spread over
+  the release × 8 depths × 3 zeniths, raw fields). The writer checks the
+  fixture holds both real flags before replacing anything.
+- `design/py/build_l23_profile_product.py` builds the cache and writes
+  `design/ztt_l23/profile_product.md` and `fig_profile_coverage.png`.
+- `design/py/explore_mu_inf_eigen.py` is **exploratory**, not pipeline: the
+  asymptotic-eigenvalue µ∞ behind Q13.
+
+**Measured.**
+
+- **Zero irradiances at depth.** At 50 m, 1.2% of `Eo_z` values are exactly 0
+  (350–370 and 730–750 nm), and positive values reach float32 denormals
+  (1e-45). Hence `z_deep` is the deepest *usable* depth, not a fixed 50 m. It
+  is 50 m for ≥ 84% of points and never shallower than 18 m, so no point is
+  `unusable` in the full release; tests inject that flag synthetically.
+- **Gershun holds:** median |(Ed−Eu)/Eo ÷ a/KEd − 1| < 1e-3 at 50 m at every
+  zenith (gate).
+- **The profiles reach µ∞ on only 2.4% of (scene, λ).** That is the share
+  where the three zeniths agree to < 1% at depth. The median spread is 9.3%
+  and the 99th percentile 20%. Reaching agreement takes about ≥ 20
+  *scattering* lengths, and the asymptotic points are all particle-dominated:
+  η_bb 0.03–0.58 (median 0.10) against the release's median 0.49, and
+  bb/a 0.002–0.086. Clear blue water, at about 1.5 optical depths by 50 m,
+  never gets there (`fig_profile_coverage.png`).
+- **No extrapolation is trustworthy.** µ(z) approaches its limit
+  non-monotonically: 0° falls from above while 60° falls and then rises, so a
+  single exponential can't describe it, and a multi-mode fit has more freedom
+  than 50 m constrains. The plan's `extrapolated` flag is therefore
+  `not_asymptotic`, and `mu_inf` is NaN there rather than guessed.
+- **µd(0⁻)** medians are 0.950 / 0.888 / 0.752 at 0° / 30° / 60°. These are the
+  task 3 targets; the ZTT comparison is in §7b.2.
+
+**What replaces the profiles as the µ∞ source (Q13, open).** µ∞ is an IOP. It
+is the smallest-attenuation eigenmode of the azimuthally averaged RTE, so it can
+be computed exactly from L23's own inputs: pure water plus the two FF
+components (Mobley-2002 convention, Q8). This is a double-Gauss discrete
+ordinate eigenproblem with a δ-truncated forward peak, at ~0.3–0.8 ms per
+point. On the profile-asymptotic points it reads **1.41% high** (16–84%:
+1.08–1.70%). That figure is numerically converged: it doesn't change with
+quadrature order, truncation angle, or the water depolarization. Of five FF
+conventions tried, Mobley-2002 gives the smallest offset; fixed slope 4.0 or
+fixed *n* give +2.0% to +3.5%. Against this eigen µ∞, TT2017 sits at a median
+ratio of 1.007, but **1.116 at the 84th percentile and 1.29 at the 99th**. So
+TT2017 is worse than the round-1 comparison suggested, because that comparison
+used the non-asymptotic µ(50 m).
+
+**Tests:** `robust/tests/test_l23_profiles.py`, 14 tests (10 run without the
+data on the fixture and synthetic profiles; 4 gates behind
+`needs_l23_profiles`). `needs_l23_profiles` and `L23_PROFILE_FIXTURE` were
+added to `conftest.py`.
+
+### 7b.6 Task 2 as built — Fournier–Forand and L23's phase function
+
+**Q13–Q15 answered (2026-10-30).** µ∞ comes from the asymptotic RTE eigenproblem
+on L23's IOPs, with the +1.4% offset against HydroLight carried as a stated
+systematic (option a). The eigensolver lands at the start of task 3 as a NumPy
+fitting utility built on this task's FF (Q14). The cache folder is accepted
+(Q15).
+
+**Built.**
+
+- **`robust/rt/phase.py`** (new, pure JAX):
+  - `ff_phase(ψ, n, µ)` and `ff_backscatter_ratio(n, µ)`, the Mobley et al.
+    (2002) closed forms;
+  - `mobley_n(µ)`, the HydroLight convention n = 1.01 + 0.1542(µ − 3);
+  - `ff_mu_for_B(B)`: a 4097-point monotone table in log B, then two Newton
+    steps. It returns the **exact implicit derivative**: the iterations run on
+    constants and a final step carries the gradient. Differentiating through
+    the unrolled Newton steps was measured 1.2e-5 off;
+  - `ff_phase_for_B` and `P_bb_ff(ψ, ff_B, ff_weight)` =
+    Σ w p̃(ψ; B) / Σ w B, component axis last.
+- **`PhaseParams.ff_B`, `ff_weight`** are appended and default to `None`.
+  `validate()` checks them: both or neither, B in (0, 1), weights ≥ 0 with a
+  positive sum, shapes that broadcast. The freeze's field-order pin
+  (`test_env.FROZEN_CONTAINERS`) was re-baselined deliberately.
+- **`ztt.P_bb_from_phase(..., use_ff=False)`.** FF is used only when the caller
+  opts in *and* `ff_B` is set; otherwise it is Sullivan, silently (Q9). Asking
+  for FF together with the M5 tilt/rescale fields raises.
+  **Why opt-in rather than automatic** (a deviation from the prompt's
+  wording): the loader now fills `ff_B` on every netCDF batch, and if
+  `rrs_ZTT` honoured it unasked, every full-L23 hybrid number would move
+  before task 4 pins the hybrid to its backbone (Q2a). Task 4's
+  `variant="l23"` will pass `use_ff=True`.
+- **`l23.load_batch`** fills `ff_B` = (0.010, 0.018) and `ff_weight` =
+  (bph, bd)/(bph + bd) as `(sample, wave, 2)` whenever the reader supplies the
+  new `OPTIONAL_RAW_FIELDS = ("bph", "bd")`. The netCDF reader does. The
+  hash-pinned `l23_small.npz` fixture doesn't and is untouched, so its batches
+  carry `None` and every pinned forward value is unchanged. `L23_FF_B` holds
+  the component order.
+- `robust.rt.phase` is exported from `robust.rt`.
+
+**Measured.**
+
+| quantity | value |
+|---|---|
+| (n, µ) for B = 0.010 / 0.018 | (1.08251, 3.47025) / (1.09944, 3.58001) |
+| ∫ p̃ dΩ (quadrature, ψ = π s⁶) | 1 to < 1e-6, B = 0.001–0.035 |
+| backward half by quadrature vs closed-form B | agree to 1e-8 |
+| B → µ → B, float64 / float32 | ≤ 1e-11 / ≤ 2e-5 relative |
+| **FF Pbb(180°)**, B = 0.010 / 0.018 | **0.1506 / 0.1559** sr⁻¹, bracketing Sullivan's **0.1529** |
+| L23 Σ w B vs bulk B_p (full release) | agree to 1e-3 (float32 storage of bbnw) |
+| L23 scenes with bph = 0 | exist; weight (0, 1) handled |
+
+So for nadir viewing, L23's own phase function differs from Sullivan's by only
+about 2% at backscatter. Task 6's ladder will show what that is worth in rrs.
+
+**Tests:** `robust/tests/test_phase.py`, 28 tests: normalization, backward
+fraction, round trip, pinned (n, µ) and Pbb(180°), mixture algebra and
+broadcasting, bit-for-bit Sullivan fallback, inertness of the new fields in
+today's `rrs_ZTT`, jit, float64 grad vs FD for dµ/dB and for ∂Pbb/∂(w, B_ph,
+B_d, ψ), validation, and the loader including `select`.
+
+### 7b.7 Task 3 as built — the fits
+
+**Built.**
+
+- **`robust/rt/asymptotic.py`** (NumPy, fitting-only). µ∞ = a/K∞ from the
+  azimuthally averaged asymptotic RTE eigenproblem: double-Gauss streams, a
+  δ-truncated forward peak, energy-renormalized kernels, and L23's three
+  scatterers precomputed once (water with Zhang δ = 0.039; FF B = 0.010 and
+  0.018). About 0.8 ms per point; the full release takes about 4 minutes and is
+  cached at `$OS_COLOR/Loisel2023/derived/l23_mu_inf_eigen_v2.npz`.
+- **`ztt.py` evaluators**, all keyword-only, with defaults that reproduce the
+  published model bit for bit:
+  - `mu_infinity(..., box=, out_range=)`;
+  - `Md_star(..., box=, out_range=)`;
+  - `mu_d(..., md_star_coeffs=, md_plus_corr=, box=, md_star_range=)`;
+  - `md_plus_correction(θs′, (c1, c2))`;
+  - `log_inputs`;
+  - `smooth_clip` (softplus corners, `CLAMP_WIDTH` = 0.01 decades on inputs,
+    `OUT_CLAMP_WIDTH` = 0.001 on outputs).
+- **`design/py/fit_ztt_l23.py`** writes `design/ztt_l23/coefficients.json`,
+  `metrics.{json,md}`, `probes.json` and two residual-map figures. The fits are
+  linear LSQ on the train scenes:
+  - Eq. (8) with relative residuals, to eigen µ∞ at every point (Q13 made the
+    plan's down-weighted "extrapolated" class moot);
+  - µd's M*_d and c(θs′) **jointly and exactly linearly**: with g = 1/c, the
+    residual M*_d/t − g_θ is linear in (m*, g₃₀, g₆₀), since g₀ = 1.
+  `--check` refits and compares byte for byte.
+
+**Two numerics corrections made during the task.**
+
+1. **δ-truncation 5° → 2°.** I had claimed task 1's sweep showed the angle
+   "barely matters". A test said otherwise: 2° vs 8° differ by 0.24%. A
+   convergence study (300 L23 points, 80 vs 160 streams) puts 0°–2° within
+   1.7e-4 of the reference, with 5° biasing µ∞ high by 8e-4. Production is now
+   2° (eigen cache v2), and the Q13 offset moves from +1.42% to **+1.34%**.
+2. **Low-albedo error, pinned.** Against the exact isotropic solution, 80
+   streams are exact for ω₀ ≥ 0.5 but −7e-4 at ω₀ = 0.1 and −3e-4 at 0.2. That
+   is a ≲ 0.1% low bias on the 16% of L23 points with ω₀ < 0.09.
+
+**Results (held out, 664 scenes × 81 λ; `design/ztt_l23/metrics.md`).**
+
+| | median abs | 16 / 50 / 84 % | 99 % |
+|---|---|---|---|
+| µ∞ **ZTT (L23 µ∞)** vs eigen | **0.21%** | −0.35 / +0.01 / +0.35 | +1.00 |
+| µ∞ ZTT (TT2017 µ∞) vs eigen | 1.08% | +0.00 / +0.65 / **+8.61** | **+23.9** |
+| µd **L23 refit**, 0° / 30° / 60° | **0.34 / 0.22 / 0.46%** | | ≤ 2.0 |
+| µd TT Table A2, 0° / 30° / 60° | 2.05 / 0.50 / **8.75%** | | ≤ 13.1 |
+
+- Mean |error| of the µ∞ refit is 0.30% train and 0.31% held out, against TT's
+  quoted 0.19–3.5% for their own fit. TT2017's error is concentrated at high
+  bb/a and high η_bb (`fig_mu_inf_residuals.png`), beyond its fitted
+  bb/a ≤ 0.1.
+- c(θs′) = 1 − 0.10657u − 0.15865u², i.e. c(30°) = 0.983 and c(60°) = 0.907.
+  This removes the +8.7% at 60° almost exactly (`fig_mu_d_residuals.png`).
+- Against the 6,533 profile-asymptotic points: eigen +1.34%, L23 fit +1.38%,
+  TT2017 +1.49% (median). TT2017's upper tail is much wider there: 99th
+  percentile +4.2%, against +2.7% for the L23 fit.
+
+**A guard the plan didn't anticipate.** L23's points fill a *triangle* in
+(log bb/a, log η_bb), so the clamp box (a rectangle, Q3) has empty corners. In
+those corners the bare 16-term polynomial reaches −1.1 and 1.6. Both refit
+polynomials therefore also carry a smooth **output** bound: the training range
+padded by 5 × `OUT_CLAMP_WIDTH`, capped below 1 for µ∞. It changes held-out µ∞
+by > 1e-4 on 1.5% of points and leaves the median error at 0.209% either way.
+
+**Ψ_KLu diagnostic (Q11; no refit). TT's 1 + F(ψ) is ~13% high against L23.**
+At nadir only the product Ψ_KLu/µ∞ = KLu(0⁻)/a enters rrs, and L23 measures
+that directly:
+
+| θs′ | ψ | TT 1 + F | measured Ψ with L23 µ∞ (16/50/84) | with TT2017 µ∞ |
+|---|---|---|---|---|
+| 0° | 180.0° | 1.024 | 0.822 / 0.909 / 1.010 | 0.874 / 0.945 / 1.007 |
+| 30° | 158.1° | 1.100 | 0.875 / 0.970 / 1.082 | 0.932 / 1.008 / 1.078 |
+| 60° | 139.7° | 1.294 | 1.026 / 1.140 / 1.284 | 1.096 / 1.182 / 1.279 |
+
+TT's Ψ/µ∞ overstates L23's KLu/a by about 13% with the L23 µ∞, against about 9%
+with TT2017's. The TT2017 µ∞, being too high, partly cancels TT's Ψ_KLu being
+too high. Two more observations: the measured Ψ has a ±10% IOP-driven spread
+(TT assume IOP-independence to < 2%), and its ψ dependence matches TT's shape
+closely (the ratio is ~1.13 at all three ψ). **Prediction for task 6, written
+down before it is measured:** swapping in the L23 µ∞ *alone* will lower nadir
+rrs by roughly 2% where a/bb dominates, and may worsen the backbone, unless
+Ψ_KLu is corrected too (Q16).
+
+**Tests:**
+- `test_asymptotic.py` (16): the isotropic transcendental equation, the
+  no-scattering limit, energy conservation, truncation convergence,
+  determinism, monotonicity, and the pinned profile offset (needs data).
+- `test_ztt_l23.py` (11): defaults are the published model, `smooth_clip`
+  properties, clamped polynomials flat outside, **committed coefficients
+  reproduce `probes.json` through `ztt` to 1e-12** (the gate, no data needed),
+  physical over the extended box, the design-matrix order matches `ztt`, and
+  exact recovery of known coefficients by both fits.
+- The eigen recompute and `--check` refit are bit-identical.
+
+### 7b.8 Task 4 as built — the L23 variant wired in, the hybrid pinned
+
+**Re-baseline, flagged.** `rrs_ZTT`'s default is now `variant="l23"`, so
+`forward(mode="ztt")` returns different numbers. Before M7 that path had **no**
+value pin; the freeze's value pin covered only the hybrid default path. So
+nothing was overwritten, and a new pin was added:
+`test_env.test_the_backbone_path_produces_pinned_numbers`. It records the new
+`mode="ztt"` values beside the old ones (reached via `variant="tt2017"`). The
+hybrid's value pin and the emulator SHA-256 are unchanged.
+
+**Built.**
+
+- **`ztt.py`.**
+  - Constants, provenance-docstringed from `design/ztt_l23/coefficients.json`:
+    `MU_INF_L23_COEFFS`, `MD_STAR_L23_COEFFS`, `MD_PLUS_CORR_L23`,
+    `ZTT_L23_BOX`, `MU_INF_L23_RANGE`, `MD_STAR_L23_RANGE`.
+  - New functions `mu_infinity_l23` and `mu_d_l23`.
+  - `rrs_ZTT` / `Rrs_ZTT` gain three keyword-only switches:
+    - `variant` ∈ `VARIANTS = ("l23", "tt2017")`, default **"l23"**;
+    - `mu_inf_model` ∈ `("l23", "l23_closure", "tt2017")`, where
+      `"l23_closure"` raises `NotImplementedError` until task 5;
+    - `mu_d_model` ∈ `("l23", "tt2017")`, added beyond the prompt so task 6's
+      ladder can switch µd alone.
+  - Precedence: `mu_inf` > `mu_inf_coeffs` > `mu_inf_model` > `variant`. The
+    L23 variant passes `use_ff=True` to `P_bb_from_phase`, so a batch carrying
+    `ff_B` gets L23's FF phase function, and Sullivan otherwise. Bad option
+    strings raise.
+- **`emulator.py`.**
+  - `Emulator.backbone_variant`: a static field, default
+    `BACKBONE_VARIANT_UNRECORDED = "tt2017"`.
+  - `delta_rrs`, `fit`, `fit_l23` and `fit_pb24` use and record it.
+  - `save` writes the key **only when it isn't "tt2017"**; `load` reads an
+    absent key as "tt2017". So the committed pre-M7 `emulator_l23.npz` is
+    untouched (same SHA), and a TT2017 retrain writes the same bytes as before
+    M7. Verified: `train_emulator.py` run from the current tree and from a clean
+    `git archive` of the last commit (`9f3328a`) give identical files.
+- **`hybrid.forward`.** `mode="ztt"` uses `rrs_ZTT`'s default. `"emulator"`
+  and `"hybrid"` resolve the emulator *first* and evaluate the backbone with
+  `variant=emulator.backbone_variant`. The out-of-domain fallback therefore
+  returns the emulator's own backbone.
+
+**The `rrs_ZTT` call-site audit** (Q2a: each site's variant, and why):
+
+| site | variant | why |
+|---|---|---|
+| `hybrid.forward`, `mode="ztt"` | default ("l23") | the backbone alone *is* the default model |
+| `hybrid.forward`, `"hybrid"` / `"emulator"` | `emulator.backbone_variant` | a relative δ belongs to its own backbone |
+| `emulator.Emulator.delta_rrs` | `self.backbone_variant` | same |
+| `emulator.fit` / `fit_l23` / `fit_pb24` | `backbone_variant=` argument, default "tt2017" | reproduces the shipped weights; retraining on "l23" is Q2b |
+| `design/py/train_emulator.py`, `train_emulator_pb24.py` | "tt2017" | they regenerate TT2017-era artefacts |
+| `design/py/run_validation.py` (4 sites), `run_pb24_validation.py`, `cross_dataset.py` | "tt2017" | they regenerate the M4/M5 records; the L23 ladder is task 6 |
+| `inelastic_corr` (Raman / fluorescence heads) | none needed | trained on L23 truth *ratios* (X2/X1, X4 − X2), never on the backbone |
+| `surface_pb24.npz`, `ed_l23.npz` | none needed | backbone-independent |
+| tests that rebuild a hybrid by hand (`test_emulator`, `test_hybrid`, `test_validation`) | `emulator.backbone_variant` | the defect class the audit exists for. One test assembled `rrs_ZTT() · (1 + δ)` with the new default and read 4.77% against 0.3% |
+
+**Consequence to know (Q18).** Until an emulator is trained on "l23" (Q2b),
+`forward(mode="ztt")` and `forward(mode="hybrid")` use **different backbones**.
+So `hybrid − ztt ≠ emulator` term; the decomposition is exact only against
+`rrs_ZTT(variant=emulator.backbone_variant)`, and a test asserts both facts.
+
+**First look at the L23 variant** (50-scene fixture, Sullivan Pbb because the
+fixture has no FF fields; task 6 does this properly):
+
+| | rRMS 0° / 30° / 60° | median rrs(30°)/rrs(0°) | rrs(60°)/rrs(0°) |
+|---|---|---|---|
+| L23 truth | — | 0.990 | 0.946 |
+| ZTT (TT2017 µ∞) | 4.19 / 3.73 / 7.26% | 0.942 | 0.852 |
+| **ZTT (L23 µ∞)** | **2.48 / 3.53 / 2.73%** | 0.959 | **0.938** |
+
+The over-predicted zenith trend (M2's standing caveat) is mostly fixed at 60°,
+while 30° is still too strong, consistent with Q16's Ψ_KLu finding. The
+synthetic-case test of rrs(0) > rrs(30) > rrs(60) now applies to the TT2017
+variant only. Under L23 that toy case gives rrs(30°) marginally (0.2%) above
+rrs(0°); the real-scene trend is pinned instead.
+
+**Gates.**
+- `variant="tt2017"` is bit for bit the pre-M7 `rrs_ZTT` ✅: the SHA-256 of
+  fixture rrs is pinned, and it was also checked on a netCDF batch carrying the
+  FF fields.
+- Hybrid value pins and the emulator SHA-256 are unchanged ✅.
+- Finite rrs and gradients at and far beyond the box (bb/a from 2e-6 to 25,
+  η → 0) ✅. *Finite, not positive*: at bb/a ≈ 25 rrs is negative in **both**
+  variants, which is structural (Eq. 12's f_L term once b̃b is small).
+- float64 grad vs FD for a, bb_p, B_p, θs and the FF weight, L23 variant
+  with the FF phase function active, rel < 1e-6 ✅.
+
+**Tests.**
+- `test_ztt_l23.py`: +17 (the TT2017 hash pin, the default, switch
+  composition and precedence, option validation, 5 gradient gates, 4 beyond-box
+  cases, 4 emulator-variant tests).
+- `test_env.py`: +1 (the new `mode="ztt"` value pin).
+- `test_ztt.py`: +1 (L23-variant zenith trend on real scenes); the two TT2017
+  trend tests now name their variant.
+- `test_phase.py`, `test_hybrid.py`, `test_validation.py`, `test_emulator.py`:
+  updated for the variant.
+
+**A pre-existing finding, not caused by M7.** The committed
+`emulator_l23.npz` no longer regenerates bit for bit, at `9f3328a` as well as
+now. A regenerated file adds the M5 `envelope/*` keys and its weights differ by
+up to 0.02. The record's claim of "bit-identical committed weights" (report §8)
+is stale, presumably from the M5 save-format change plus an environment drift.
+The shipped file and its SHA pin are unaffected. **Resolved (Q19, answer (a),
+2026-10-31):** the report's wording was corrected (`reports/report_rt_elastic_model.md`
+§8). The file is regenerated and re-pinned at the next retrain, which waits for
+PB24 (Q18).
+
+### 7b.9 Task 5 as built — the closure µ∞, a ceiling
+
+**Q18/Q19 answered (2026-10-31).** The emulator retrain waits for PB24 (Q18),
+and the report wording was corrected (Q19a; see §7b.8).
+
+**Built.**
+
+- **`ztt.mu_inf_closure(iops, phase_params, geometry, rrs, wave)`.** Eq. (12)
+  solved for the µ∞ that reproduces a reference rrs, with every other term from
+  the L23 variant (refit µd, FF Pbb):
+  µ∞ = −cos θv Ψ_KLu / [(N/(µd rrs) − R)(bb/a) − 1]. It returns unclipped
+  values.
+- **`MU_INF_L23_CLOSURE_COEFFS`, `MU_INF_L23_CLOSURE_RANGE` and
+  `mu_infinity_l23_closure`**, which serve `mu_inf_model="l23_closure"` (never a
+  default). The docstrings say *a ceiling, not physics*.
+- **`fit_ztt_l23.py`, `closure_stage`.** Closure µ∞ for all 806,760 samples
+  (3,320 scenes × 3 zeniths × 81 λ), on the netCDF batch so the FF fields are
+  present. The physical values (0 < µ∞ ≤ 1) on train scenes, all zeniths
+  together, go to Eq. (8) exactly as in task 3. Outputs are added to
+  `coefficients.json` / `metrics.*` / `probes.json`, plus the new figure
+  `fig_mu_inf_closure.png`. Scoring goes through the shipped
+  `mu_inf_model="l23_closure"` path (`scored_through_shipped_constants: true`).
+
+**Results** (`design/ztt_l23/metrics.md`).
+
+| θs′ | closure / eigen µ∞, 16 / 50 / 84% | fit vs closure, held out (median abs) | held-out rRMS, **ZTT (L23 µ∞)** | **closure variant** |
+|---|---|---|---|---|
+| 0° | 0.954 / 0.995 / 1.052 | 0.87% | 2.91% | **1.20%** |
+| 30° | 0.970 / 1.001 / 1.046 | 1.68% | 2.56% | **1.43%** |
+| 60° | 0.938 / 0.997 / 1.042 | 1.78% | 3.18% | **1.47%** |
+
+- **The ceiling.** µ∞ alone, given the rest of the L23 variant, can buy about
+  half of the backbone's remaining rRMS (2.6–3.2% → 1.2–1.5%) on the full
+  release with L23's own phase function. The rest is beyond what a µ∞(bb/a, η)
+  can absorb: it depends on zenith (the closure µ∞ moves by a median 2.8% across
+  the three suns at fixed scene and λ) and isn't smooth in (X, L) (the Eq. (8)
+  fit to it is 0.9–1.8%, against 0.21% for the physical µ∞).
+- **Almost always physical with FF.** Only 2 of 806,760 closure values fall
+  outside (0, 1]. On the fixture (no FF fields, so Sullivan's Pbb), **8.4%**
+  exceed 1. Which phase function is used decides whether µ∞ can carry the
+  remaining error.
+- **The gap is structured, not an offset** (`fig_mu_inf_closure.png`). The
+  closure runs up to +25% above the physical µ∞ in particle-dominated water
+  at moderate bb/a (η_bb ≲ 0.2, bb/a ~ 0.01–0.1), and about 5% below it in
+  clear water. It saturates near 0.92 where the physical µ∞ → 1 (strongly
+  absorbing bands). Read with Q16: the other terms' errors, Ψ_KLu's ~13%
+  included, partly cancel by regime, which is why the median closure/eigen
+  ratio is ~1.00.
+
+**Gates.**
+- Reproducible ✅ (`--check` identical).
+- Self-consistency ✅: (i) the exact closure µ∞ returns the reference rrs to
+  float64 rounding (9e-16 on the release, 1e-12 on the fixture);
+  (ii) on every train sample the closure variant's rrs error lies within the
+  µ∞ fit error that caused it, |e_rrs| ≤ |e_µ|/(1 − |e_µ|). That holds because
+  rrs depends on µ∞ only through D = A + B/µ∞ with 0 < B/µ∞ < D.
+
+**Tests:** `test_ztt_l23.py` +4 (shipped constants match the fit and task 3's
+are unmoved, exact self-consistency with the Sullivan contrast pinned, the
+closure model equals its fit, the closure beats the physical µ∞ in rrs on the
+fixture), and the probes now include the closure value.
+
+### 7b.10 Task 6 as built — the ladder, and the acceptance gate: **PASS**
+
+**Built.** `design/py/run_ztt_l23.py` (deterministic: a rerun's tables are
+byte-identical; about 11 s). It writes `design/ztt_l23/ladder.{md,csv}`,
+`ladder_per_wavelength.csv`, `fig_ladder_per_wavelength.png` and
+`fig_ladder_per_zenith.png`. These are named `ladder.*`, not the prompt's
+`metrics.*`, because `fit_ztt_l23.py` already owns those. The script contains:
+- the additive ladder, through the task-4 switches;
+- the Q16 oracle step (Ψ_KLu/µ∞ replaced by L23's measured KLu/a, via
+  `mu_inf=`), with a depth sweep;
+- order-independent attribution: each term added alone to TT2017, and removed
+  alone from L23;
+- per-λ and per-B_p tables, with Gordon and O25 from the M4 ladder.
+
+**Acceptance** — "ZTT (L23 µ∞)" beats "ZTT (TT2017 µ∞)" on held-out scenes at
+each zenith: **0° 2.91 vs 4.26, 30° 2.56 vs 4.67, 60° 3.18 vs 8.11% — PASS.**
+All held-out scenes: 5.93 → **2.90%**. The TT2017 row reproduces the M4
+record exactly (5.95 / 5.93 / 8.11%).
+
+**The ladder** (held-out rRMS %: all / 0° / 30° / 60°):
+
+| step | all | 0° | 30° | 60° |
+|---|---|---|---|---|
+| ZTT (TT2017 µ∞) | 5.93 | 4.26 | 4.67 | 8.11 |
+| + L23 µd | 4.81 | 4.37 | 5.45 | 4.55 |
+| + L23 µ∞ | 3.68 | 2.96 | 4.52 | 3.37 |
+| **+ FF Pbb = ZTT (L23 µ∞)** | **2.90** | **2.91** | **2.56** | **3.18** |
+| closure µ∞ (ceiling) | 1.37 | 1.20 | 1.43 | 1.47 |
+| oracle KLu/a (diagnostic) | 9.54 | 8.27 | 9.69 | 10.52 |
+| O25 form, refit on L23 | 0.69 | 0.68 | 0.69 | 0.71 |
+| standard Gordon | 7.21 | 6.03 | 6.20 | 9.01 |
+
+**Attribution** (held-out pp; ladder step / added alone to TT2017 / removed
+alone from L23):
+
+- **µd:** −1.12 / −1.12 / +2.97. It does the 60° work (−3.56 pp there) but
+  *hurts* 0° and 30° on its own (+0.12, +0.78) until µ∞ and Pbb join.
+- **µ∞:** −1.14 / **+0.89** / +1.70. Alone it makes TT2017 *worse*: the
+  task-3 prediction (§7b.7), written down before measuring, is confirmed.
+  TT2017's too-high µ∞ was compensating for TT's Ψ_KLu. In the full variant it
+  is worth 1.7 pp.
+- **FF Pbb:** −0.78 / −0.87 / +0.78. Mostly at 30° (−1.96 pp), consistent in
+  both directions.
+- The terms interact: no order-free split adds up. The table carries both
+  orderings so no single number is over-read.
+
+**Q16 answered by measurement: do not correct Ψ_KLu on its own.** Replacing
+ZTT's Ψ_KLu/µ∞ with L23's measured KLu/a, at any sampling depth from 0 to
+20 m, gives **7.8–9.5%** held-out, against 2.90%. Worst in the blue: 16% at
+470 nm. ZTT's implied K_Lu sits ~11–13% above the measured one at every depth.
+So inside Eq. (12), "K_Lu" is an *effective* parameter: TT's other fitted terms
+(f_L above all, fitted on their own synthetic set, §2.5/Eq. 31) are tuned to
+it. Making one term physically right breaks the balance. Any Ψ_KLu change
+would have to be refitted *jointly* with f_L, which is empirical calibration,
+not repair (Q20).
+
+**What remains.**
+- The closure ceiling (1.37%) shows µ∞ could still buy about half the
+  remaining error, but only as an empirical knob.
+- **O25, refit on L23, stays far ahead at 0.69%**, and the TT2017-based hybrid
+  at 0.30%. The analytic backbone is better, not competitive.
+- The residual is concentrated in a hump at 530–590 nm (4.8% at 565 nm, down
+  from 8.5%) that only the closure removes.
+- Per B_p bin the L23 variant reads 2.5–3.2%, with no trend across L23's
+  narrow range.
+
+**Tests:** `test_ztt_l23.py` +2: the committed ladder records a pass (no data
+needed), and the gate recomputed on the release (`l23_available`).
+
+### 7b.11 Task 7 — closing M7: notebook, review pass, report, hand-off
+
+**Notebook.** `notebooks/RT/rt_fit_ztt_l23.ipynb`: 17 cells, 3 figures,
+executed with no errors (via `nbclient`; `nbconvert` isn't in `ocean14`). It
+covers the profile coverage, the eigen µ∞ check, the refits, the phase
+function, the variant, the ladder, the oracle lesson, and what may be claimed.
+
+**Report.** `reports/report_rt_elastic_model.md` is now v1.1:
+- an executive-summary update, a new **§9 "Update (M7)"**, and dated notes on
+  §5 item 6 and §6 item 1;
+- reproducibility commands and the Mobley et al. (2002) reference;
+- a new figure, `reports/fig_ztt_l23_ladder.png`, drawn by
+  `reports/make_report_figures.py` from `design/ztt_l23/ladder.csv` and added
+  to `DOCS_FIGURES` (now eight).
+
+The `docs/` copy was regenerated by `docs/figures/make_docs_figures.py`. It is
+a generated file and is not hand-edited.
+
+**Review pass** (an independent reviewer over the M7 diff, 5e8b79f..tree). No
+serious correctness bug was found on the shipped paths. The FF, eigenproblem,
+closure and joint-µd algebra, the orderings and splits, and the variant
+contracts were all checked. Findings and dispositions:
+
+| # | finding | disposition |
+|---|---|---|
+| 1a | Per-sample `(n, K)` `ff_weight` (accepted by `validate`) broadcast to an `(n, n)` cross-product of samples inside the FF Pbb; silent when n == n_wave. The loader's `(n, W, 2)` layout was unaffected | **fixed**: `P_bb_from_phase` aligns component arrays to ψ; regression test |
+| 1b | A future emulator trained with `backbone_variant="l23"` on FF batches would silently get Sullivan's Pbb on batches without `ff_B` (Q9's silent fallback) | **logged** for the retrain (hand-off item 1); not live, since the shipped weights are tt2017 |
+| 2a | `test_hybrid`'s M3 gate compared tt2017 + δ against `mode="ztt"`, which is now l23 | **fixed**: scored against `rrs_ZTT(variant=emulator.backbone_variant)`; the docstring numbers (4.15/3.90/7.41%) hold again |
+| 2b | `hybrid.py` module docstring still claimed `hybrid == ztt + emulator` exactly | **fixed**: restated against the emulator's backbone, with the M7 caveat |
+| 3a | The real-scene fixture never exercised the FF path | **fixed**: new `robust/tests/files/l23_ff_small.npz` (12 scenes, 79 kB, carries `bph`/`bd`; `write_fixture(optional=True)`, `npz_reader` serves the optional fields). The default backbone with FF is now value-pinned in CI. `l23_small.npz` is byte-untouched |
+| 3b | `test_kernels_conserve_energy` could not fail (row sums are renormalised by construction) | **replaced**: the kernel's first moment must equal the δ-truncated asymmetry parameter g*, computed by independent quadrature (water 2e-8, FF ≤ 4.5e-3) |
+| 3c | `test_asymptotic_points_are_zenith_independent` was circular (it re-tested the flag's own definition) | **replaced**: an independent hallmark of the asymptotic regime. KEd, KEu and KLu coincide at 50 m on flagged points (max 0.44%), with a tighter median than unflagged points at every zenith |
+| 4a | `coefficients.json["about"]` said +1.4% (it is +1.34% since the 2° truncation) | **fixed** (re-run; coefficients byte-identical) |
+| 4b | "Guard invisible on the data" overstated: the µ∞ cap sits ~1 width above the data maximum, and the input box is unpadded | **docs fixed** (`OUT_CLAMP_WIDTH`, `ZTT_L23_BOX`, `output_range`). The measured net effect stays as stated: 1.5% of held-out µ∞ change by > 1e-4, median unchanged |
+| 4c | `profile_npz_reader` docstring misdescribed the scene labels | **fixed** |
+| 4d | `oracle_mu_inf` trusted the product/batch alignment | **fixed**: it checks zeniths, scene coverage and zenith-major order, and raises |
+| — | `ff_mu_for_B`'s second derivative is not exact (the slope is stop-gradient'd) | **logged**: first derivatives are exact and tested; a Hessian user should know |
+
+**Final test counts** (M7 modules): `test_l23_profiles` 14, `test_phase` 28,
+`test_asymptotic` 16, `test_ztt_l23` 36. Full suite: **752 passed, 26 skipped**
+with the data (the skips are PB24, off disk); **707 passed, 71 skipped** with
+`$OS_COLOR` unset. Ruff is clean.
+
+**Hand-off: what comes next** (JXP's Q20 answer (a): L23 is done; PB24 next).
+
+1. **PB24, when back at `$OS_COLOR/SD/v5`** (Q12):
+   - re-check c(θs′) over PB24's ten sun angles (Q10c), refitting µd's
+     atmospheric correction if L23's three nodes don't interpolate;
+   - extend the Ψ_KLu diagnostic to off-nadir ψ, where ZTT's quartic is known
+     to fail below 134° (§7.16), and repeat the oracle lesson: change Ψ_KLu
+     only together with f_L;
+   - µ∞ from PB24 is closure-type only unless the release has profiles;
+     otherwise run the eigenproblem on PB24's IOPs, whose phase functions vary
+     (B_p 6×), which also tests the eigen µ∞'s phase-function dependence (Q5).
+2. **Retrain the emulator on the surviving backbone** (Q2b; JXP: after PB24,
+   Q18). Compare with 0.30%, regenerate and re-pin `emulator_l23.npz` (closing
+   Q19's stale-weights gap), and decide review finding 1b: an "l23" emulator
+   should warn, or refuse, when `ff_B` is absent on a batch it was trained with
+   FF.
+3. **Elastic report.** Done in this task (§9 of the report, v1.1). Revisit when
+   PB24 lands.
+
+## 7c. M8 — ZTT to PB24
+
+*Status: in progress (tasks 1–7, 8a and 8b of 8a–8d done, 2026-11-16; task 7
+is the design discussion, §7c.7; 8a is §7c.8; 8b, whose joint refit fails
+its predictions, is §7c.9; the interim report of 2026-11-18 is §7c.10;
+task 9, the nadir-only variant, is §7c.11–§7c.13: built 2026-11-25,
+redefined by Q45 and made `rrs_ZTT`'s default 2026-11-26; 8c and 8d are not
+run, Q41). Decisions Q1–Q17 and
+their reasoning are in
+[`claude_prompts/RT/rt_fit_pb24.md`](../claude_prompts/RT/rt_fit_pb24.md).*
+
+M8 takes the elastic backbone from L23 to PB24 (Pitarch & Brando 2025), the
+HydroLight ensemble that varies what L23 holds fixed: the particle phase
+function (B_p spans ~6×) and the full viewing geometry (10 θs × 10 θ × 13 φ).
+The data layer is split as for L23: `ocpy` reads the netCDFs; `robust` builds
+the caches, batches, splits and the above-water geometry on top (Q2, Q3).
+
+### 7c.1 Task 1 as built — the ocpy reader
+
+**Built.** `ocpy/hydrolight/pb24.py` (ocpy branch `pb24`), in the style of
+`loisel23.py`:
+
+- `pb24_path` = `$OS_COLOR/SD/v5`, with a `warnings.warn` and `./` when
+  `$OS_COLOR` is unset.
+- `RESOLUTIONS = {"hyp", "olci"}` (file prefixes `SD_hyp_no_R_`,
+  `SD_OLCI_no_R_`), default `"hyp"`; `file_path(index, resolution)`.
+- `available(resolution)`: sorted realisation indices on disk.
+- `grids(resolution)`: `lambda`, `theta_s`, `theta`, `phi` (float32,
+  read-only) from the first available file, cached per session.
+  `check_grids(ds, resolution)` raises on any dtype or value difference;
+  `load_ds` calls it by default (`verify_grids=True`).
+- `load_ds(index, resolution="hyp", engine="netcdf4", verify_grids=True)`:
+  one realisation, **eagerly** loaded (`xarray.load_dataset`, file closed),
+  values as stored, no refraction or interpolation.
+- `READER_VERSION = 1`, `GRID_NAMES`, `N_REALISATIONS = 5000`, for task 2's
+  sidecar.
+- The module docstring records the files, the variable list with dims, the
+  citation (Zenodo 10.5281/zenodo.11637178), and the direction conventions:
+  `rrs`/`Q` at the in-water `theta`, `Rrs` at the above-water `theta`, φ the
+  azimuth of the *propagation* direction with 0 towards the sun.
+- **Engine: `netcdf4`, not `h5netcdf`** (a departure from `loisel23.py`).
+  The data are identical either way (`Dataset.equals`), but `h5netcdf`
+  decodes the "º" in six attributes (`aw`, `bw`, `bbw`, `theta_s`, `theta`,
+  `phi`) as surrogate escapes, and is slower (0.13 s against 0.056 s per
+  hyperspectral file).
+
+**Measured.**
+
+- 5,000 realisations in each resolution, indices 1–5000 contiguous.
+- Grids identical, bit for bit, across **all** 10,000 files (a full sweep of
+  the coordinate variables, 39 s; the committed test samples 10 files per
+  resolution). θs = 0–80 by 10 then 87.75; θ = 0–80 by 10 then 87.5;
+  φ = 0–180 by 15; λ = 350–800 by 1 (hyp) or the 12 OLCI bands 400–753.
+- Every variable is float32 and NaN-free (realisation 1). `C`, `N`, `Y` are
+  on a length-1 `scalar` dim. 4-D fields are stored
+  `(lambda, phi, theta, theta_s)`, gzip-chunked as one chunk.
+- Golden values, reader = direct xarray read = pasted float32, bit for bit
+  (`rrs`, `Rrs`, `aph`, `Esdir_Es_ratio`; full table in the log): e.g. hyp
+  realisation 1, 443 nm, θs 30°, θ 10°, φ 90°: rrs 0.0071871569,
+  Rrs 0.0037851033, aph 0.0881650001, Esdir/Es 0.7778172493.
+- **The OLCI files are separate HydroLight runs on the same realisations,
+  not a subsample of the hyperspectral ones.** Same `C`, `N`, `Y` and the
+  same IOPs at the OLCI bands (bit for bit, realisation 1717), but the AOPs
+  differ: `rrs` and `Rrs` up to 0.12%, `Kd` 0.03%, `Esdir_Es_ratio` up to
+  2.8% (largest at 400 nm and θs = 87.75°, falling to < 0.2% beyond 700 nm).
+  The creation dates differ too (2024-02-07 OLCI, 2024-03-08 hyp). So an
+  OLCI-band slice of the hyperspectral set does not reproduce the OLCI set;
+  this matters for task 5 (O25 was calibrated on the OLCI files).
+
+**Tests:** `ocpy/tests/test_pb24.py`, 18 tests (3 run without the data; the
+rest skip behind `needs_hyp` / `needs_olci` / `needs_both`). The ocpy suite:
+168 passed, 7 skipped with the data; 145 passed, 30 skipped with
+`$OS_COLOR` unset; in both runs the same 4 pre-existing, unrelated failures
+in `test_plot_oc_scene.py` (file-type detection returns `'UNKNOWN'`).
+
+### 7c.2 Task 2 as built — the consolidation caches
+
+**Built.** `robust/rt/data/pb24_cache.py`, the builder
+`design/py/build_pb24_cache.py`, and the committed miniature
+`robust/tests/files/pb24_cache_small.zip`:
+
+- **Layout.** `$OS_COLOR/SD/derived/pb24_v1/` (`default_cache_dir()`,
+  resolved from `ocpy.hydrolight.pb24.pb24_path`; every call takes
+  `cache_dir=`). One float32 `.npy` per field, rows = realisations in
+  ascending id, λ last: `C`, `N`, `Y` `(n,)` (the length-1 `scalar` dim
+  dropped); the ten IOPs `(n, 451)`; the eleven AOPs and `Esdir_Es_ratio`
+  `(n, θs, λ)`; `rrs`, `Rrs`, `Q` `(n, θs, θ, φ, λ)` — the files'
+  `(λ, θs)` and `(λ, φ, θ, θs)` transposed, nothing else. Constants
+  `SCALAR_FIELDS`, `IOP_FIELDS`, `AOP_FIELDS` (`Esdir_Es_ratio` included),
+  `TABLE_FIELDS`, `FOUR_D_FIELDS`, `SOURCE_DIMS`, `CACHE_DIMS`; every file's
+  dims and dtype are checked against them on read, so a format change
+  stops the build.
+- **`sidecar.json`**: realisation ids, the grids, per-field file/dims/
+  source dims/shape/dtype, source names and byte sizes, `resolution`,
+  `four_d_bands`, `cache_version` (`CACHE_VERSION = 1`) and
+  `reader_version`; sorted keys, no timestamp.
+- **`build(cache_dir=None, realisations=None, resolution="hyp", workers=1,
+  progress=False, bands=None)`**: each file opened once through
+  `pb24.load_ds`; an ordered `imap` over forked workers (spawned if JAX is
+  already imported), so the bytes do not depend on `workers`; rows streamed to `*.npy.partial` (header as
+  `np.save`), fsynced, the old sidecar deleted, the arrays renamed, the
+  sidecar written last. `bands=` keeps a strictly increasing subset of the
+  451 bands in the 4-D fields only (the fixture uses it). Returns a
+  `BuildSummary` (sizes, wall time).
+- **Readers.** `open_cache(cache_dir=None) → PB24Cache` refuses a missing
+  sidecar and a mismatched `CACHE_VERSION` or `READER_VERSION`.
+  `PB24Cache.array(name)` (lazy `np.load(mmap_mode="r")`, shape and dtype
+  checked against the sidecar), `table(name, realisations)`,
+  `four_d(name, realisations, theta_s, theta, phi, bands)` (indices; bands
+  index the full grid and are mapped to the stored ones), `four_d_at(...)`
+  (exact node values in degrees and nm, no rounding),
+  `realisation_index`, `angle_index`, `band_index`. Selectors apply axis by
+  axis (outer product, not numpy broadcasting); scalars, slices and evenly
+  spaced runs give views of the memmap.
+- **`verify(cache_dir, realisations, fields, fraction=0.02, seed=24,
+  full=(), workers)`**: re-reads through the ocpy reader; table fields in
+  full, 4-D fields in full for `full` and on a `default_rng([seed, id,
+  field])` sample elsewhere; equality of the raw 32-bit words (stricter
+  than `array_equal(equal_nan=True)`, which is checked too).
+- **Builder flags:** `--cache-dir`, `--workers` (default 8),
+  `--realisations`, `--band-step`, `--skip-build`, `--check` (the gate),
+  `--rebuild-check` (second build beside the cache, SHA-256 + `filecmp` of
+  every file, then deleted).
+
+**Measured** (`design/ztt_pb24/cache_build.md`).
+
+- **36,351,031,568 bytes** (36.35 GB): 3 × 11.726 GB 4-D, 12 × 90.2 MB
+  (λ, θs), 10 × 9.0 MB IOPs, 368 kB sidecar. Build **286.9 s** with 8
+  readers (241 s for the read-and-stream loop).
+- **Gate.** All 293,165,000 table values and 181,061,166 of the
+  8,794,500,000 4-D values (2.06%: realisations 1, 2500, 5000 in full plus a
+  random 2% of each other realisation's three arrays) bit-identical to
+  per-file reads (51 s). A second build with 4 readers: all 29 files
+  byte-identical, sidecar included.
+- **`open_memmap` writes stalled on ZFS.** The first build wrote through
+  `np.lib.format.open_memmap` as the task suggested: the reading finished
+  in 114 s, then `flush()`'s `msync` of the dirty mapped pages crawled
+  (~0.5 MB/s measured after 20 min) and the build was stopped. Streaming each row with plain `write()` produces the
+  same bytes (fixture checked against the memmap-written one) at disk
+  speed. Readers still memory-map, read-only, which is fast.
+- Every field name and dims in the task text match the files (no
+  discrepancy).
+
+**Fixture.** `pb24_cache_small.zip`: realisations 1, 993, 2500, the table at
+all 451 bands, the 4-D fields at every 10th band (46); 29 members, 2,871,457
+bytes unpacked, 2,190,735 bytes as one deterministic zip (`pb24_cache.pack`,
+sorted members, fixed timestamps; `unpack` restores it into a temporary
+directory once per test session, the `pb24_cache_dir` fixture). Packed on
+2026-11-03 at JXP's request so that one file, not 29, enters the tree. **Tests:** `robust/tests/test_pb24_cache.py`, 24 tests: 14 on the
+fixture (no data, plus the pack round trip), 5 behind `needs_pb24_hyp` (rebuild reproduces the fixture
+byte for byte at 1 and 2 workers, `verify` on it, a crashed build leaves
+nothing, a flipped low bit is caught), 5 behind `needs_pb24_cache` (layout;
+the Task-1 golden values from the cache equal the reader bit for bit;
+`verify` on 1, 2500, 5000 in full). New conftest markers `needs_pb24_hyp`
+and `needs_pb24_cache`; `needs_pb24` is unchanged (task 3).
+
+### 7c.3 Task 3 as built — the loader in above-water geometry
+
+**Re-baselined (deliberately).** `Geometry` gained `diffuse_fraction`
+(appended, `None` default; the `FROZEN_CONTAINERS` pin in `test_env.py`
+moved with it); `robust/tests/files/pb24_small.npz` (M5's OLCI fixture) is
+**deleted** — the cache miniature `pb24_cache_small.zip` now feeds the real
+loader; every M5 PB24 pin that encoded the in-water pairing is listed in the
+task-3 log. No model code or model number changed: L23 pins and the emulator
+digest did not move.
+
+**Built.** `robust/rt/data/pb24.py` rewritten on `pb24_cache` (hyp, default)
+and `ocpy.hydrolight.pb24.load_ds` (OLCI, per file), one assembly path for
+both:
+
+- **A sample is an above-water geometry** `(realisation, θs, θv_air, Δφ)`.
+  `Rrs` at its node; `rrs` and `Q` interpolated linearly in θ between the
+  in-water nodes to θ_w = asin(sin θv_air / 1.34) (`interp_in_water`,
+  `theta_air_to_water`; θ_w ≤ 48.2°, so only nodes 0–50 are used).
+  `PB24Batch.theta_w` (new, host-side) carries θ_w; `Geometry.theta_v` is the
+  air angle. Task 4 refracts it inside `geometry_to_paper_angles`; until then
+  ZTT reads the air angle as if it were in-water, exactly as M5 read the
+  in-water node (ψ is unchanged: 42% of the window below 134°).
+- **Angle sets** (`ANGLE_MODES`): `"window"` (θs, θv_air ≤ 70: 832 per
+  realisation), `"shell"` (468), `"all"` (1300), `"in_water_only"` (the
+  in-water nodes 50–87.5 at every θs: 650; un-interpolated, `Rrs` all NaN,
+  `theta_v` = the in-water angle). `ANGLE_WINDOW_MAX = 70` (air),
+  `CRITICAL_ANGLE = 48.27`, `IN_WATER_ONLY_MIN = 50`.
+- **Fills** `IOPs.a_ph = aph`; `PhaseParams.ff_B = (bbph/bph, bbNAP/bNAP)`,
+  `ff_weight = (bph, bNAP)/(bph+bNAP)`, `(n, λ, 2)` as L23's (so `rrs_ZTT`'s
+  default `"l23"` variant now runs PB24's own FF mixture);
+  `Geometry.diffuse_fraction = 1 − Esdir_Es_ratio` at the sample's θs.
+  16 realisations have `bNAP = 0` (15 at every band): weight 0, NAP `ff_B`
+  from the realisation's other bands or `FF_B_NAP_FILL = 0.015`.
+- **`FresnelReport`** on every load (`check_fresnel=True`): every
+  realisation read, every θs, Δφ, band, all 1300 geometries whatever the
+  selection; streamed histograms per (θs, θv), exact extremes, the
+  realisations beyond 5% named; a `UserWarning` if the window fails.
+  **`interpolation_error`** → `InterpolationReport` (linear vs a not-a-knot
+  cubic through the in-water nodes 0–80).
+- **Splits** fixed once: `design/py/make_pb24_splits.py` (cache table only)
+  → `design/ztt_pb24/splits.json` (by id; `SPLIT_SEED = 23`,
+  `TEST_FRACTION = 0.2`, B_p quantiles (0.4, 0.6) over the 5000
+  per-realisation means, the geometry **rule** θv_air ≥ 80 or θs ≥ 80, the
+  confound with a 12-seed random reference) and `splits.md`; `--check`
+  rebuilds byte-identically. `make_splits(batch, kinds, path)` loads the file,
+  raises for a realisation it does not cover or an empty side;
+  `build_splits`/`write_splits`/`read_splits` are public.
+- **Removed:** `RAW_FIELDS`, `write_fixture`, `npz_reader`, the xarray
+  `_read_file`. **Changed defaults:** `resolution="hyp"`, `file_path(...,
+  resolution="hyp")`, `B_P_EXPECTED = (0.0009, 0.045)` (hyp bulk B_p reaches
+  0.0430). `make_splits` lost `seed`/`test_fraction`/`bp_quantiles` (the file
+  holds them). `PB24Batch.validate(grid=None)` checks the batch's own grid
+  (OLCI, or a subset of the 1-nm hyp grid, without touching `conventions`).
+- conftest: `needs_pb24` = hyp file + cache sidecar; new `needs_pb24_olci`
+  (OLCI files + `.mat`) and `pb24_mixed_realisations(n)` (ids straddling both
+  saved splits — ids 1–21 are all realisation-train); `pb24_small_batch` from
+  the cache miniature; `pb24_reader` and `PB24_SMALL_FIXTURE` gone.
+
+**Measured** (`design/ztt_pb24/geometry_check.md`, `splits.md`).
+
+- **Fresnel check, all 5000 realisations, 451 bands** (2.05 × 10⁹ values in
+  the window): median deviation +0.18 / −0.22 / −0.11 / −0.81 / −1.63 /
+  −2.16 / −3.34% at θv_air = 10–70; max |dev| 1.56 / 0.85 / 1.60 / 1.34 /
+  3.45 / 3.79 / **5.30%**. Holds within 5% on 4,999 realisations; **5
+  values of realisation 4492** exceed (θv_air = 70, 356–376 nm, θs 70/80,
+  nadir rrs ≈ 3 × 10⁻⁶ sr⁻¹; worst −5.30%). At 80° and 87.5° the flat-surface
+  law fails (+4.4 to +20%, +107 to +207%), as Round 2 found.
+- **Linear vs cubic** (250 realisations, seed 23, θs ≤ 70): `rrs` median
+  0.04–0.38%, 99th percentile 0.22–2.11%, max 2.94% (θv_air = 70, θ_w 44.5,
+  between the 40 and 50 nodes); `Q` max 0.90%.
+- **Zero `rrs`**: 36,680 values (1350 realisations, θs ≥ 40), **all at the
+  in-water node 87.5**, where `Q` is `inf` at the same entries. No air
+  sample touches that node: zero in every air set; only `"in_water_only"`
+  holds them (fixture: 3 values, realisation 993, θs 80, 730/750/800 nm).
+- **Splits:** 1000 / 4000 for each of realisation and B_p band
+  ([0.01322, 0.01522]; 194 realisations in both test sets); corr(log B_p,
+  log C) = −0.469; B_p-band test/train median of C 0.913, N 1.308, bb_p
+  1.168 (random reference C 0.78–1.13, N 0.85–1.21, bb_p 0.83–1.10).
+- **Gershun** `a/Knet = mu_tot` holds on the fixture (median 0.9997).
+
+**Tests:** `robust/tests/test_pb24.py`, 60 (52 without the data). Suite
+with the data 814 passed, 5 skipped; without `$OS_COLOR` 737 passed, 82
+skipped.
+
+### 7c.4 Task 4 as built — the view angle, the diffuse fraction, the Fresnel transfer
+
+**Re-baselined (deliberately)**, all PB24-only. L23 pins, the `mode="ztt"`
+pin and the emulator digest did not move:
+`test_ztt.py::test_pb24_leaves_the_fitted_scattering_range_on_much_of_the_window`
+(ψ now formed from the refracted view angle: full-grid min ψ 44.3° → 83.6°,
+window min 65.5° → **90.9°** (Q9d predicted ≈ 91°), share below 134° 42% →
+**25%**, below 110.4° 16% → **4.8%**);
+`test_emulator.py::test_excluding_an_unusable_backbone_also_narrows_the_geometry`
+(excluded share 24% → 18%; its rise with θv_air 3.3× → **2.0×**, assert
+> 2.5× → > 1.7×). Every other PB24 test kept its pin.
+
+**Built.**
+
+- **`ztt.geometry_to_paper_angles(geometry, *, theta_v_in_water=False)`**
+  refracts `theta_v` with `in_water_zenith` before forming θv_paper and ψ.
+  `asin(0) = 0` exactly, so nadir is bit-identical. `rrs_ZTT` and
+  `mu_inf_closure` gain the same keyword-only `theta_v_in_water`. It exists for
+  PB24's `"in_water_only"` batches, whose in-water nodes 50–87.5° have no
+  above-water direction (pass `batch.in_water_only`). `Geometry.theta_v`'s
+  docstring now says above-water. `ztt.REFRACTIVE_INDEX` is now
+  `conventions.REFRACTIVE_INDEX` (1.34, the same value).
+- **The diffuse-fraction seam.** `Md_plus(..., *, H=None)`,
+  `mu_d(..., H=None)`, `mu_d_l23(..., *, H=None)`. `rrs_ZTT` passes
+  `geometry.diffuse_fraction` into the variant's µd, and `mu_inf_closure` does
+  too. `None` is TT's Equation (16) bit for bit, and passing TT's own H changes
+  no bit. M7's c(θs′) still multiplies a supplied H (`mu_d_l23`); whether it
+  should stay is task 7(i)'s question. `hybrid.forward`, the emulator and
+  `Rrs_ZTT` all reach µd through `rrs_ZTT`, so any PB24 batch now runs on
+  PB24's own sky.
+- **`conventions`:** `REFRACTIVE_INDEX`; `fresnel_transmittance(θ, n)`
+  (unpolarised, `1 − (Rs + Rp)/2`, differentiable, JAX);
+  `diffuse_transmittance(n)` (uniform sky, T̄ = 0.93249); `TransferLike`
+  (a runtime-checkable Protocol: `coefficients(geometry)`, plus an optional
+  `spectral_coefficients`); **`FresnelTransfer(A0, B, n, provenance,
+  downwelling=False)`**; `FRESNEL_A0/B`, `FRESNEL_TD_A0/B`,
+  `FRESNEL_N_TRAINING`, `FRESNEL_TRAINING_DIGEST`, `FRESNEL_PROVENANCE`;
+  `default_fresnel_transfer(*, downwelling=False)`; `realisation_digest`;
+  `fresnel_normal_equations`, `solve_fresnel`, `fit_fresnel_transfer`.
+  `_coefficients` prefers `spectral_coefficients` when a transfer has it, so a
+  wavelength-dependent `A` works in `rrs_to_Rrs`, `Rrs_to_rrs` and
+  `baselines.rrs_o25`. **The package default is unchanged:** no
+  geometry/transfer gives the nadir constants, and a geometry alone still gives
+  M5's table. `default_transfer()`/`surface_pb24.npz` carry dated
+  "superseded" notes.
+- **`design/py/fit_surface_fresnel.py`** (`--quick`, `--dry-run`, `--check`,
+  `--out-dir`) → `design/ztt_pb24/surface_fresnel.md` + `.csv`. It streams
+  float64 normal equations over chunks of 50 realisations from the cache. It
+  self-checks its pairing against `load_batch` (bit for bit) and its per-cell
+  fit against `pb24.fit_transfer` (2.9e-14). `--check` refits and compares the
+  four constants, the count and the digest exactly.
+  `design/py/gen_ztt_nadir_reference.py` →
+  `robust/tests/files/ztt_nadir_reference.npz` (made on a read-only
+  `git archive fb253f9` extract, i.e. the pre-task-4 code).
+
+**The downwelling factor: a measured addition to the task's form.** The task
+specified `A = A0 T(θv)/T(0)`. On a 200/50-realisation probe it beat Lee's
+constants only at θv_air ≥ 50°, and it failed at large θs (8.4% at θs = 70°).
+Prediction, written before testing: the missing term is the downwelling
+transmittance, because `rrs` is per `Ed(0−)` and `Rrs` per `Ed(0+)`. So
+`A = A0 T(θv)/T(0) · t_d/T(0)`, `t_d = (1 − H) T(θs) + H T̄`, with H the
+data's diffuse fraction. Outcome: the window median halved and θs = 70° fell
+to 1.3%. The fitted A0 is **0.5199**, i.e. Lee's 0.52: the nadir constant *is*
+the flat-surface transfer at overhead sun. Both forms ship, on the same rows
+and with the same digest. The task's form is the default, and the downwelling
+form is `downwelling=True`.
+
+**Fit** (4000 training realisations of the realisation split, window,
+451 bands, 1,500,928,000 rows, relative weighting): θv-only
+**A0 = 0.505895, B = 1.728135**; downwelling **A0 = 0.519932, B = 1.731513**.
+Unweighted θv-only: 0.509146 / 1.722688. `Q` form `1/(1 − c Q rrs)`:
+c = 0.4900 (≈ 1.7/3.5); it scores no better than `B` (window 2.74% vs 2.72%),
+as M5 also found.
+
+**Held out** (1000 test realisations, all 1300 air geometries, all bands;
+median |Rrs_pred/Rrs − 1|, %):
+
+| θv_air | Fresnel θv-only | Fresnel + downwelling | nadir constants | M5 table | per-cell refit (2600) |
+|---|---|---|---|---|---|
+| 0 | 3.50 | 1.53 | 1.58 | 1.31 | 0.99 |
+| 20 | 3.28 | 1.31 | 1.42 | 1.18 | 0.87 |
+| 40 | 2.73 | 0.93 | 1.40 | 6.39 | 0.81 |
+| 50 | 2.28 | 0.72 | 3.20 | 10.53 | 0.88 |
+| 60 | 1.97 | 1.05 | 6.88 | 16.05 | 1.11 |
+| 70 | 1.53 | 2.36 | 17.64 | 21.55 | 1.09 |
+| **window** (q90, q99) | **2.72** (7.42, 11.36) | **1.32** (3.04, 5.77) | **2.73** (16.31, 28.81) | **5.02** (22.46, 44.41) | **0.94** (2.77, 4.47) |
+| **shell** (q90, q99) | **15.36** (58.7, 62.2) | **8.80** (59.2, 64.3) | **38.15** (84.0, 107.3) | **26.33** (50.9, 70.1) | **2.29** (7.30, 10.88) |
+
+Per θs in the window, θv-only vs downwelling: 2.87/1.41 at 0°, 2.15/1.12 at
+60°, **8.38/1.36 at 70°**. The full per-θv, per-θs and per-band tables for
+both sets are in `surface_fresnel.md`.
+
+**Reading.** (i) Correctly paired, M5's table is worse than no table in the
+window (5.02% vs 2.73%), confirming §7.10's correction note. (ii) The θv-only
+form does what its physics allows: it removes the large-θv failure of the
+constants (q90 16.3% → 7.4%, 17.6% → 1.5% at 70°), but it pays for ignoring
+θs everywhere else. (iii) With the downwelling factor, two numbers come within
+1.4× of the 2600-number refit in the window (1.32% vs 0.94%). The residual is
+at 70° view (2.4%) and in the UV (1.8%). (iv) In the shell every two-number
+form fails at θv_air = 87.5° (58%): the flat-surface law does not describe a
+5 m/s surface there (task 3's Fresnel check, +107 to +207%). The per-cell
+table, which is fitted there, does not fail. (v) 66 of the 1000 test
+realisations were in M5's 1–400 fitting pool; that can only flatter the M5
+column.
+
+**Sanity check of the data H in µd** (25 realisations, nadir only, against
+PB24's `mu_d`; the full diagnostic is task 6's): median |error| is 4.57% with
+TT's H (V = 15 km) and 3.99% with the data's. Per θs, TT's H → data H: 0°
+4.0 → 1.4%, 30° 1.9 → 0.5%, 60° 9.2 → 5.9%, 70° 14.0 → 7.4%.
+
+**Tests.** `test_ztt.py` +8: nadir vs the pre-change reference (strict on the
+reference host `profx`, ulp-scale elsewhere); nadir paper angles bit-identical
+to the unrefracted formula; refraction off nadir and `theta_v_in_water`; `None`
+H is TT's bit for bit (also through `rrs_ZTT`, both variants); H changes `rrs`
+by exactly the µd ratio; vmap/jit with the field set; float64 grad vs FD at
+θv = 37.3° and w.r.t. `diffuse_fraction` (directional and elementwise, rel
+1e-6); the fixture batch runs with its own H. `test_conventions.py` +12:
+Round 2 values; agreement with the loader's check; gradient; coefficients;
+round trips (both forms, spectral H); the downwelling factor; `rrs_o25`
+accepts it; the default unchanged; the shipped constants; **the leak guard**
+(the digest equals that of the realisation split's training ids, and differs
+from the digest of all ids or of train plus any one test id); streamed fit
+determinism; a held-out data test. Suite with the data 834 passed, 5 skipped;
+without `$OS_COLOR` 756 passed, 83 skipped.
+
+### 7c.5 Task 5 as built — O25 reproduced and scored
+
+**Nothing re-baselined.** No pin moved. `fit_o25_table` gained one
+keyword-only option whose `None` default is bit-identical (tested). The L23
+pins, the `mode="ztt"` pin and the emulator digest are untouched.
+
+**The published LUT, as verified.** The O25 checkout
+(`~/Oceanography/python/O25` = `/mnt/tank/Oceanography/python/O25`, commit
+`9978fad`, GPL-3.0) is read at run time and never copied in (Q17a). Each of
+`Data/G0w.txt`, `G1w.txt`, `G0p.txt`, `G1p.txt` is 130 rows × 10 columns:
+- **13 blocks of 10 rows, one per O25 relative azimuth** Δφ_O25 = 0, 15, …, 180°;
+- **row = θs** (0–80 by 10, 87.75);
+- **column = above-water θv** (0–80 by 10, 87.5).
+
+So file row `10b + i`, column `j` is G(θs_i, θv_j, Δφ_O25 = 15b). This was
+read from `get_G_O25_4D.py` and its MATLAB twin, whose docstrings say
+"13x13x10x4" where the arrays are 10×10×13×4. Two independent checks
+confirm it:
+- the θv = 0 column is exactly azimuth-free in the files (a nadir view is
+  HydroLight's polar cap), while the θs = 0 rows are not;
+- the refit agrees with the files only under this reading.
+
+**The azimuth is mirrored.** PB24's `phi` is the azimuth of radiance
+*propagation*, zero towards the sun (the sensor looks away from the sun). O25's
+Δφ = 0 is "looking at the sun" (Pitarch et al. 2025, Fig. 8). Hence
+**Δφ_O25 = 180° − φ_PB24**. `o25_published_table()` stores block `b` at
+`dphi = 180 − 15b`, in PB24's convention, which is what `Geometry.dphi` carries
+for PB24 samples. `azimuth="o25"` keeps O25's labelling for the diagnosis.
+O25's own code labels the last θs node 87.5; this has no effect at PB24's
+nodes (measured below).
+
+**API** (`baselines`):
+- `O25_DIR_ENV`, `O25_PUBLISHED_FILES` (in `O25Table` order Gw0, Gw1, Gp0, Gp1
+  = G0w, G1w, G0p, G1p);
+- `O25_PUBLISHED_THETA_S/THETA_V/DPHI`;
+- `o25_checkout_dir(path=None)`: explicit path, then `$O25_DIR`, then `../O25`
+  beside the repo;
+- `o25_published_table(path=None, *, azimuth="pb24")`: a `FileNotFoundError`
+  that names the path and `$O25_DIR`; a shape check; provenance with the
+  checkout's commit from a read-only `git rev-parse`;
+- `fit_o25_table(..., rrs_max=None)`: drops **points** (sample × band) with
+  `Rrs > rrs_max` before each node's lstsq, and `min_samples` counts after the
+  cut. The paper's recipe is
+  `fit_o25_table(train=np.ones(n, bool), weighted=False, rrs_max=0.06)`, as
+  documented.
+
+The cut is per point because the paper aggregates the (ω, Rrs) points
+"irrespective of the wavelength" (§2.2). The per-spectrum alternative is
+tested below and loses.
+
+**Reproduction** (`design/py/reproduce_o25.py`):
+- data: `load_batch(resolution="olci", angles="all")` in float64, all 5000
+  realisations × 1300 geometries × 12 bands = 78 M points, the files' own
+  water IOPs;
+- 58,573–59,925 points per node after the cut (of 60,000);
+- relative difference refit/published − 1 over nodes:
+
+| coefficient | window median | window max | outside median | outside max | signed median |
+|---|---|---|---|---|---|
+| Gw0 | 0.064% | 0.069% | 0.064% | 0.075% | +0.064% |
+| Gw1 | 0.027% | 0.066% | 0.019% | 0.096% | −0.021% |
+| Gp0 | 0.002% | 0.003% | 0.002% | 0.003% | −0.002% |
+| Gp1 | 0.001% | 0.006% | 0.002% | 0.013% | +0.001% |
+
+**The prediction's outcome.**
+- **Magnitude confirmed:** < 1% at every in-window node (max 0.069%), *after*
+  mirroring the azimuth. Read as O25's code labels it against PB24's φ, the
+  agreement fails badly: worst-coefficient median 16.7%, max 168%.
+- **Mechanism not confirmed.** The residual is neither float32 storage nor the
+  cut. It is a uniform +0.064% in Gw0, from the water backscattering. The
+  calibration used `bb_w = bw/2`, while the PB24 files carry
+  `bbw = (0.4992–0.4999) bw` (predicted Gw0 shift +0.072%). With bw/2 the
+  largest difference anywhere is 0.020% and the median 0.0011%, which is the
+  6-decimal floor of the text files. The committed LUT keeps the files' bbw,
+  as specified.
+
+**Diagnosis** (worst-coefficient median and max |rel. diff.|, window; outside max):
+
+| hypothesis | window median | window max | outside max |
+|---|---|---|---|
+| adopted (mirror) | 0.064% | 0.069% | 0.10% |
+| (a) unmirrored, O25's labelling | 16.7% | 168% | 283% |
+| (b) zenith swap (mirrored) | 1.01% | 9.2% | 255% |
+| (b) zenith swap, unmirrored | 16.5% | 168% | 314% |
+| (c) θs-major block order, mirrored / unmirrored | 19.4% / 21.0% | 108% / 127% | 285% / 299% |
+| (d) cut per spectrum | 3.45% | 19.0% | 23.8% |
+| (d′) no cut | 31.4% | 51.8% | 65.2% |
+| (e) relatively weighted | 27.5% | 157% | 297% |
+| (f) 87.5 vs 87.75 label | max \|ΔRrs\| = 0 at every θs = 87.75 sample | | |
+| (g) bb_w = bw/2 | 0.007% | 0.013% | 0.020% |
+
+(a) and (b) are also the positive controls. The hypotheses were first run in a
+scratch probe (300, then 5000 realisations) before the script re-measured
+them, so their "predicts" column in `o25_reproduction.md` is not blind.
+
+**The published O25 scored** (true IOPs in, `Rrs`, |pred/true − 1| over all
+points; **calibrated on all 5000**, so in-sample on every split):
+
+| cut | published median / q90 | paper-recipe refit median / q90 |
+|---|---|---|
+| window | 3.87% / 17.7% | 3.88% / 17.7% |
+| shell | 6.97% / 26.3% | 6.98% / 26.3% |
+| all | 4.68% / 22.1% | 4.69% / 22.1% |
+| all, Rrs ≤ 0.06 | 4.74% / 22.2% | 4.76% / 22.2% |
+
+Per θv_air in the window: 2.91% at 0°, 3.29% at 20°, 4.18% at 40°, 5.21% at
+60°, 5.78% at 70°. Per θs over all θv: 3.46% at 0°, 5.08% at 60°, 7.87% at 80°.
+The two models predict the same Rrs to 0.069% at every point. Indexing the
+published table with O25's unmirrored labelling against PB24's dphi costs
+window 3.87% → 7.58% and shell 6.97% → 13.4%. 1.32% of the points have
+Rrs > 0.06.
+
+**Artefacts** (`design/ztt_pb24/`):
+- `o25_refit_lut.npz` (39 kB, deterministic zip, our work on open data);
+- `o25_reproduction.csv` (1300 rows: our refit per coefficient, n_points,
+  dphi in both conventions; the published values and per-node differences are
+  deliberately absent, Q17a, and the `.md` carries the quantiles) and `.md`;
+- `o25_published_score.csv` and `.md`.
+
+`--check` recomputes and compares the CSVs and the LUT byte for byte. Wall
+time 525 s (load 60, refit 89, four diagnosis refits 349, scoring 24); peak
+RSS 26 GB.
+
+**Tests.** `test_o25_published.py` (15 tests):
+- the reader on synthetic files that encode their own (file, block, row, col);
+- the real layout against `np.loadtxt`;
+- the azimuth-free nadir column;
+- **the node-polynomial identity**: `Rrs_o25` at six published nodes equals
+  the files' polynomial to rtol 1e-12 under `jax_x64`;
+- the committed refit agrees with the files to < 0.1% in the window, while
+  unmirrored it is off by > 30%;
+- an OLCI positive control;
+- `rrs_max`: `None` is bit-identical, it matches a hand-made lstsq per node
+  bit for bit, it counts against `min_samples`, and it recovers a known table
+  through corrupted bright points;
+- checkout absent, `$O25_DIR` resolution, bad shape.
+
+Marker `needs_o25_checkout` in conftest.
+
+### 7c.6 Task 6 as built — the baseline
+
+**Nothing re-baselined; no model code or number changed.** Two additive
+package helpers (`asymptotic.KernelGrid`/`ff_kernel_grid`, and the new
+`robust/rt/data/pb24_eigen.py`), one runner, one test file. L23 pins, the
+`mode="ztt"` pin and the emulator digest are untouched (suite green).
+
+**Built.**
+- `design/py/run_pb24_baseline.py` → `design/ztt_pb24/baseline_*` (11 CSVs,
+  `baseline_report.md`, 5 PNGs). Flags: `--quick` (50 realisations, seed 6,
+  every 10th band; refuses the default out dir), `--out-dir`, `--check`,
+  `--skip-eigen` / `--eigen-only` / `--rebuild-eigen`, `--workers`
+  (default and maximum 6, staggered spawn pool; task 5c), `--cache-dir`,
+  `--realisations`. Run inside `systemd-run --user --scope -p MemoryMax=80G`.
+- **Streaming and statistics.** Chunks of 10 realisations (`CHUNK`); per
+  value `e = pred/true − 1`, binned into a log10|e| histogram (−6…3, 0.002 dex,
+  4,502 bins incl. under/overflow) keyed by split category × angle category ×
+  band and by each breakdown; medians and q90 from the histograms over **all
+  values** (±0.23% of the value); rRMS and counts are exact float64 sums over
+  all values, summed per chunk and then in chunk order (bit-identical for any
+  worker count: quick runs at 3 and 8 workers gave identical bytes, PNGs and
+  the eigen product included). Non-physical predictions (≤ 0 or non-finite)
+  stay in the median/q90 and are counted; rRMS with them and, labelled,
+  without. The only exclusion is a zero truth (in-water 87.5° node), counted.
+- **Models** (names identical in every artefact; headers and cells come
+  from one `Column` tuple): standard Gordon; ZTT with TT2017 / L23 / L23-closure
+  µ∞ × Sullivan / PB24 FF Pbb (all six exist: the variant's own pair through
+  `rrs_ZTT`, the crossed one through its public `P_bb=`); the L23-trained
+  hybrid (`hybrid.rrs_forward`) without and with `on_out_of_domain="ztt"`,
+  called separately on 350–750 and 751–800 nm (the out-of-domain mask is per
+  sample over a call's bands); O25 published (`Rrs`); the O25 form refit per
+  split (float64 normal equations of `fit_o25_table`'s relatively weighted
+  objective, equal to it to 1e-7 in a test) and the paper's unweighted,
+  Rrs ≤ 0.06 objective on the realisation split; the common `rrs` table with
+  O25 through the task-4 Fresnel transfer (with downwelling, and θv-only) and
+  the transfer alone on PB24's true `Rrs`.
+- **Cuts:** window, window ∩ ψ ≥ 134°, shell, everything, in-water-only (ZTT
+  and Gordon, `theta_v_in_water=True`); per band (CSV), band group, θs,
+  θv, ψ bin, B_p bin (equal-count over the 5000 realisation means), water
+  class; sides: all, realisation held out/train, B_p band held out/train; the
+  geometry split's sides are the shell/window (its refit fitted on the window).
+- **Eigen µ∞ product** `$OS_COLOR/SD/derived/pb24_mu_inf_eigen_v1.npz`
+  (16,703,239 B; beside, not inside, the `pb24_v1` cache): every (realisation,
+  λ), 2,255,000 solves, 80 streams, 2° truncation, water + FF(B_ph) +
+  FF(B_NAP) with each realisation's λ-mean ratios (λ variation ≤ 1.05%); FF
+  kernels on 97 geometric B nodes 0.0008–0.06, linear in log B; interpolation
+  error against exact kernels on 40 realisations (seed 15, 18,040 solves):
+  median 5.5e-6, max 3.8e-5. Built in 185 s (kernels 20, solves 149, check
+  16) at 20 workers before the OOM policy; provenance JSON, no timestamp.
+
+**Headline: window, realisation split held out** (median / q90 / rRMS % /
+non-physical % of values; primary bands; full tables in `baseline_report.md`):
+
+| model | median | q90 | rRMS | non-phys. |
+|---|---|---|---|---|
+| standard Gordon | 7.84 | 21.0 | 12.95 | 0 |
+| ZTT (TT2017 µ∞), Sullivan | 10.42 | 73.0 | 1.3e6 | 5.20 |
+| ZTT (TT2017 µ∞), FF | 8.70 | 75.0 | 1.3e6 | 5.20 |
+| ZTT (L23 µ∞), Sullivan | 11.70 | 117 | 1.5e5 | 6.86 |
+| ZTT (L23 µ∞), FF (package default) | 10.33 | 119 | 1.5e5 | 6.86 |
+| ZTT (L23 closure µ∞), Sullivan | 10.12 | 180 | 1.2e5 | 9.39 |
+| ZTT (L23 closure µ∞), FF | 9.17 | 182 | 1.2e5 | 9.39 |
+| hybrid, no fallback, 350–750 | 7.31 | 111 | 1.4e6 | 5.46 |
+| hybrid, fallback, 350–750 | 10.60 | 82 | 1.4e6 | 5.46 |
+| O25 published (in-sample) `Rrs` | 4.08 | 18.1 | 10.46 | 0 |
+| O25 refit, weighted `Rrs` | 1.51 | 5.61 | 3.51 | 0 |
+| O25 refit, unweighted ≤ 0.06 `Rrs` | 3.92 | 17.9 | 10.27 | 0 |
+
+Everything (window + shell), same side: Gordon 9.28 / 26.1; ZTT TT2017 FF
+10.13 / 170; ZTT L23 FF 14.29 / 182 (non-physical 12.2%); hybrid no fallback
+9.35 / 187; O25 published 4.88 / 22.6; O25 refit 2.00 / 6.87. 751–800 nm
+(hybrid, out of domain): 6.44% median without and 9.19% with the fallback.
+In-water-only: Gordon 37.4%, every ZTT 109–121% median, 38–40% non-physical.
+Shell, geometry split (O25 refit on the window only): 12.97% vs 3.26% when
+the shell nodes are fitted (realisation split). The rRMS of every ZTT/hybrid
+row is set by a handful of near-pole values (10⁵–10⁶ %); the physical-only
+rRMS can exceed the all-finite one because dropping the moderate negative
+values leaves those positive spikes over fewer values.
+
+**Common `rrs` table** (window, realisation held out, median / q90 %): the
+transfer alone costs 1.30 / 2.89 with the downwelling factor and 2.71 / 6.79
+θv-only; O25 published → rrs 4.51 / 18.3 (θv-only 5.68); O25 refit → rrs 2.06 /
+6.15 (3.47). So the mapping adds ~0.4–0.6 pp to O25's native median; in the
+shell the downwelling form fails (transfer alone 9.11%, O25 published → rrs
+23.6% vs 11.7% θv-only), as task 4's θs ≥ 80° numbers foreshadowed.
+
+**Diagnostics, prediction then outcome.**
+- **ψ and non-physical share (Q9d): confirmed.** Window ψ_min 90.9°; 4.81%
+  of window geometries below 110.4°, 25.0% below 134°. ZTT (TT2017 µ∞),
+  Sullivan is non-physical on 5.19% of window values (11.3% of spectra), all
+  realisations, against M5's 22%. The hybrid's fallback fired on 99.6% of
+  window samples (nadir, Δφ = 0 and L23's B_p range are its whole domain).
+- **µd (Q10): first half not confirmed, second confirmed.** Span of the median
+  signed deviation over θs 0–70°: TT H V = 15 km 18.1 pp, V = 40 km 17.0 pp,
+  data H 9.1 pp (half, not "most"; criterion < 0.5×), data H × c(θs′) 6.4 pp.
+  With the data H the L23 M*_d still runs +8–10% at θs 60–70° and the median
+  |dev| is 2.9% at bb/a < 0.1 and 19.5% at bb/a ≥ 0.59. c(θs′) cancels the
+  in-window trend (−2.1% at 60°, −5.7% at 70°) but overcorrects outside
+  (−13.9% at 80°, −26.9% at 87.75°). Table A2's M*_d with the data H spans
+  8.7 pp.
+- **Ψ_KLu/µ∞ vs KLu/a at nadir: first half not confirmed, second confirmed.**
+  Median ratio at θs ≤ 30°: L23 µ∞ 1.19–1.21 (criterion 1.05–1.20; L23 gave
+  1.11–1.13), TT2017 1.14–1.15, closure 1.08–1.10, **eigen 1.20–1.21**: with
+  the physical µ∞ ZTT's implied K_Lu is 20% above PB24's at nadir, falling to
+  1.08 at θs = 80°. Oracle rung (Ψ_KLu/µ∞ := KLu/a), held out: median 9.22%
+  vs 6.96% for the L23 variant, worse at every θs ≤ 40°.
+- **Eigen µ∞ (Q15): confirmed.** At fixed (bb/a, η_bb) (0.1 dex bins, 499
+  bins with ≥ 30 points and ≥ 4× B_p span, 76% of points) the B_p slope
+  implies a span of **6.2%** (point-weighted median; q10 1.2%, q90 13.7%)
+  across B_p 0.001–0.036; 83% of points exceed 2%; within-bin sd falls from
+  0.65% to 0.18% once ln B_p is added. Eq. (8)'s sixteen-term form refit to
+  the eigen µ∞ leaves 2.3% rms with a monotone B_p trend (median +1.6% at
+  B_p < 0.003, −2.0% at > 0.03). Variants vs eigen, median |dev|: TT2017
+  1.75%, L23 0.91%, closure 6.1%; L23 holds to ~1% up to bb/a 0.1, then
+  −1.6% at 0.1–0.59 and +54% beyond (its clamp), TT2017 +5% / −10%.
+- **bb_w:** the files' `bbw` is `conventions.bb_w` × 0.9967 at 350–750 nm
+  (0.764 at 800 nm under the clamp, 0.998 with `mode="extrapolate"`);
+  `bbw/(bw/2)` 0.999–1.000.
+
+**Reproducibility and cost.** Full run 6,299 s at 6 workers (fits 275 s,
+scores 5,951 s, tables, diagnostics and figures 68 s), in its own scope:
+`memory.peak` 80 GiB = the cap, of which anon 40.5 GB (6 × 6.5 GB, as
+predicted) and the rest the memmapped cache in page cache, reclaimed at the
+cap; scope PSI 0.00 when sampled 10 min into scoring, `memory.events` oom 0. `--check` (6 workers, same scope): the eigen product rebuilt byte-identical (380 s), every CSV, the markdown and all five PNGs byte-identical; 6,787 s in all.
+
+**Tests:** `robust/tests/test_pb24_baseline.py` (16 with the data; 15 + 1
+skip without): the kernel grid (exact at nodes, energy-conserving, close
+between nodes, refuses to extrapolate); the eigen product (deterministic
+round trip, version and shape checks; the release product reads back,
+skipping without it); histogram quantiles within a bin; the runner end to end
+on the fixture (headers are the column objects, every model is in the
+registry, the hybrid's 751–800 nm rows are separate, the transfer-error rows
+are present, every value counted, the markdown generated from the CSVs with
+each prediction before its outcome, the streamed O25 fit equals
+`fit_o25_table`); plus task 5c's worker-policy tests.
+
+### 7c.7 Task 7 — the design discussion (no code)
+
+*Written 2026-11-16 (Fable 5.1). The options, predictions and questions
+Q21–Q29 are in
+[`claude_prompts/RT/rt_fit_pb24.md`](../claude_prompts/RT/rt_fit_pb24.md)
+Q&A/Design; JXP's answers there fixed task 8's scope (below). This section records
+what task 6's numbers say for design, and one finding measured on the way.*
+
+**How task 6 reads for design** (window, realisation held out, median).
+
+1. The error is in the geometry: every model's error grows with θv_air
+   (Gordon 6.5 → 11.2%, O25 refit 1.2 → 2.5%, ZTT (L23 µ∞, FF) 4.7 →
+   15.3%, hybrid 2.2 → 14.4%), and Gordon, with no view-angle term, beats
+   ZTT beyond θv_air ≈ 15–25°. Per ψ, ZTT is 4.5–5.8% at ψ ≥ 155° (Gordon
+   8.5–8.7%) and 11–12% at 134–145° (Gordon 6.8%). ZTT's ψ terms (Ψ_KLu,
+   f_L, cos θv) are the problem; its phase-function terms are exact for
+   PB24 and worth 1–1.7 pp.
+2. At nadir the structure works (4.7%) and the L23-trained hybrid
+   transfers to PB24's B_p range (2.2%, against O25 refit's 1.2%).
+3. µd is nearly solved (0.52% at bb/a < 0.1 with the data H and c(θs′));
+   what remains is M⁺_d's sky-tied form (0.859, P3) and the bb/a ≥ 0.59
+   clamp (13.6% on 4.6% of pairs).
+4. The physical µ∞ exposes Ψ_KLu rather than fixing rrs: ZTT's K_Lu/a at
+   nadir is 20% above PB24's with an IOP spread of 1.03–1.68, and the
+   oracle worsens rrs because f_L is tuned to the wrong Ψ_KLu.
+5. O25's form is the standard (1.51%, zero non-physical); its residual has
+   a 1–2% B_p signature (2.43% at B_p ≤ 0.011, 1.11% at ≥ 0.018), and its
+   node values vary smoothly enough in geometry for a parametric form.
+
+**Measured: Eq. (12) has a pole at finite bb/a.** With the package's own
+`f_L` and `psi_KLu` (scratch, no data): the denominator
+`D = (a/bb)(1 + |cos θv| Ψ_KLu/µ∞) + (1 − f_L)/b̃b + f_L` has its last two
+terms negative for B_p < 0.03 at nadir and for every B_p off-nadir
+(f_L = 1.03–1.11 from Table A3 × the sin ψ scaling), at −(f_L − 1)/b̃b ≈ −0.9
+to −20. D < 0 above bb/a = (1 + |cos θv|Ψ_KLu/µ∞)/[(f_L − 1)/b̃b − f_L]:
+for B_p = 0.005, 0.49 at nadir and 0.17 at ψ = 135°; for 0.015, 2.6 and
+0.61. PB24 has 37% of its (realisation, λ) pairs above bb/a = 0.1. This is
+the second sign-flip mechanism beside Ψ_KLu < 0 at ψ < 110.4° (§7.16), and
+it explains the non-physical values inside ZTT's own ψ domain (1.2–5.6% at
+ψ ≥ 134°), the lowest-B_p bin being worst for every ZTT variant, and the
+10⁵–10⁶% rRMS. Any ZTT-family backbone needs f_L ≤ 1/(1 − b̃b) or a
+smooth floor on D; the emulator cannot repair a pole (§7.12's oracle).
+
+**Recommended for task 8** (each with a prediction in the Q&A):
+(i) a PB24 diffuse-fraction table H(θs′, λ) behind the per-sample seam and a
+c(θs′) + M*_d refit on the window suns, as `variant="pb24"`; (ii) Eq. (8)
+with ln B_p terms over PB24's range; (iii) two diagnostics (the BRDF-shape
+ratio rrs(θv, Δφ)/rrs(nadir), and a nadir ceiling with oracle KLu/a plus a
+refit f_L(λ)), then a joint Ψ_KLu/f_L refit that is **linear in D-space**
+(closure target D* = β(ψ)/bb/(µd·rrs), as §7b.9's closure µ∞ was linear in
+1/µ∞), with an IOP-dependent Ψ_KLu and a floor on D; (iv) a second arm, B:
+O25's bivariate form with the FF Pbb ratio explicit at single-scattering
+order and parametric geometry, run beside the recalibrated ZTT under a
+decision rule fixed before the fits (ZTT stays only if it beats Gordon's
+7.84% with < 1% non-physical and holds L23; B wins if better by > 2 pp);
+(v) the emulator retrain on the surviving backbone with cos θv, cos Δφ and
+800 nm features, minibatched from the cache, finding 1b as a
+`DomainWarning` with `strict=`. Task 8's gate is proposed to become "beat
+Gordon in the window, hold L23, report the shell and in-water-only without
+gating" (Q29).
+
+**Predicted before any test** (the ones a reader should hold the record
+to): the joint ZTT refit reaches 4–6% in the window with < 1% non-physical,
+not O25's 1.5%; arm B reaches ≤ 1.3% with the Pbb factor and flattens its
+B_p bins; the B-aware µ∞ alone changes rrs by < 0.5 pp; the nadir ceiling
+(oracle KLu/a + refit f_L) is ≤ 2.5%; the hybrid on arm B reaches ≤ 0.7%.
+
+**Decided (JXP, 2026-11-16, Q21–Q29).** (i) as recommended, as
+`variant="pb24"`; (ii) Eq. (8) refit alone, **no B_p term** (the trend stays
+a recorded residual); (iii) D1, D2, then the D-space joint refit with an
+IOP-independent Ψ_KLu and f_L = FL_AVE(λ) per band × s(ψ); (iv) **arm A
+only** — the O25-form backbone gets its own prompt doc — under the decision
+rule above; (v) **no emulator retrain in M8**. The gate is Q29's. Task 8 is
+now 8a (H, µd, µ∞), 8b (Ψ_KLu/f_L, floor), 8c (ladder, gate), 8d (close
+M8); Q30 (F(ψ) basis) and Q31 (`"pb24"` as default on a pass) are open.
+
+### 7c.8 Task 8a as built — H, µd and µ∞ fitted to PB24
+
+**Nothing re-baselined.** A third `rrs_ZTT` variant, `"pb24"`, beside
+`"l23"` (still the default, Q31 decides in 8c) and `"tt2017"`, both bit for
+bit; additive constants and functions; one package data file.
+
+**Built.**
+- `design/py/fit_ztt_pb24.py` → `design/ztt_pb24/fit_*` (coefficients,
+  metrics, probes, markdown, two figures) and
+  `robust/rt/files/diffuse_fraction_pb24.npz`. Fits on the realisation
+  split's 4,000 training realisations, all 451 bands, by a **streamed
+  Householder QR** (`StreamingLSQ`: the triangular factor of `[D | b]` is
+  updated chunk by chunk, 250 realisations in id order; conditioning is the
+  design's own, not squared; `--check` is byte-identical).
+- **(h) The diffuse-fraction table** `H(θs′, λ) = 1 − Esdir_Es_ratio`
+  (Q21a): an above-surface quantity, bit-identical across all 5,000 files
+  (asserted on the training ones, reported on all), 10 × 451, served by
+  `ztt.diffuse_fraction_pb24` bilinearly in **(sec θs′, λ)**, flat outside.
+  The variable was chosen by measurement, not as written in the task
+  (cos θs′): leaving each interior node out, sec θs′ reproduces H to
+  0.11/0.14/0.21/0.39/1.0/3.1% at 10–60° where cos θs′ gives
+  0.14/0.39/0.80/1.6/3.3/6.9%; in M⁺_d the 60° case costs 0.24% at most.
+  It is the default H of `"pb24"`; a `Geometry.diffuse_fraction` overrides
+  it.
+- **(d) µd** (Q21b): Eq. (17)'s M*_d jointly with c(θs′) on TT's M⁺_d with
+  the table H, against PB24's `mu_d` on the window suns (0–70°; 14.4 M rows),
+  M7's exact linearisation generalised to eight suns (seven free g_θ = 1/c
+  nodes, then the quadratic by LSQ). Box = PB24's training range (bb/a
+  6e-5–17, η_bb 9e-6–1), outputs bounded as M7.
+- **(i) µ∞** (Q22a): Eq. (8)'s sixteen terms to the task-6 eigen product on
+  every training (realisation, λ) (1.8 M rows), relative residuals, same
+  box, **no B_p term**.
+- `ztt.py`: `MU_INF_PB24_COEFFS`, `MD_STAR_PB24_COEFFS`, `MD_PLUS_CORR_PB24`,
+  `ZTT_PB24_BOX`, `MU_INF_PB24_RANGE`, `MD_STAR_PB24_RANGE`,
+  `ZTT_PB24_N_TRAINING`/`_DIGEST` (the leak guard), `mu_infinity_pb24`,
+  `mu_d_pb24`, `diffuse_fraction_pb24`, `H_PB24_FILE`; `"pb24"` in
+  `VARIANTS`, `MU_INF_MODELS`, `MU_D_MODELS`; `rrs_ZTT` wires it with the FF
+  Pbb as `"l23"`. Ψ_KLu and f_L are TT's until 8b.
+
+**Results, held out** (1,000 realisations; `fit_metrics.md`).
+
+| term | PB24 fit | L23 fit, same H | TT (A2 / TT2017) |
+|---|---|---|---|
+| µd per sun 0–70°, median % | 0.51 / 0.50 / 0.50 / 0.96 / 0.41 / 0.63 / 0.52 / 0.71 | 0.55 … 2.25 (60°), 5.69 (70°) | 1.34 … 5.90, 7.45 |
+| µd, 80° / 87.75° (extrapolation) | −4.6 / −14.9 | −13.9 / −26.9 | +5.0 / −4.4 |
+| µd by bb/a < 0.1 / 0.1–0.59 / 0.59–2 / > 2 | 0.4–0.5 / 0.83 / 1.93 / 2.99 | 0.4–0.8 / 1.12 / 12.3 / 31.0 | 1.5–1.9 / 3.8 / 10.5 / 71 |
+| µ∞ vs eigen, all, median % | 1.10 | 0.90 | 1.78 |
+| µ∞ by bb/a < 0.001 / 0.001–0.01 / 0.01–0.1 / 0.1–0.59 / 0.59–2 / > 2 | 0.70 / 0.78 / 1.21 / 1.96 / 1.80 / 2.68 | 0.18 / 0.25 / 1.01 / 2.39 / 48 / 166 | 3.5 / 0.27 / 0.95 / 5.1 / 9.9 / 99 |
+| µ∞ B_p trend, median signed, B_p < 0.003 → > 0.03 | +1.69 → −3.11 | +1.08 → −3.05 | +1.09 → −0.03 |
+
+**Predictions, outcomes.** H within 1% leaving 30°/60° out: 30° yes, 60° no
+at double spacing (1.15% median, 3.1% max), µd effect < 0.3% yes. µd < 0.5%
+at every window sun: **no**, 0.4–1.0%; the cause is the quadratic c(θs′),
+whose seven free nodes (0.9968, 0.9929, 0.9895, 0.9682, 0.9462, 0.9298,
+0.9158 at 10–70°, a step between 30° and 40°) it misses by up to 0.85%
+(Q32). µd < 3% beyond bb/a 0.59: yes (1.9%, 3.0%). µ∞ ≈ 0.9% with the B_p
+trend remaining: yes, 1.10% and +1.7 → −3.1%; the cubic in X exceeds 1% at
+bb/a > 2: yes, 2.7%. The cost of the five-decade range is in the bulk
+(0.7–0.8% at bb/a < 0.01 where the L23 fit has 0.2%); capping X at bb/a = 2
+or 0.59 was measured (1.20%, 1.25% overall, worse) and not shipped.
+
+**Gate.** `--check` identical (JSON, markdown, the H file, both PNGs);
+probes through the shipped evaluators to 1e-12 without data; shipped
+constants equal the committed JSON; the training digest pins the fitting
+set; evaluators vs the script's designs 1.7e-7 / 2.3e-8 where no guard
+acts; float64 gradients vs FD through the table and constants to 1e-6;
+finite far outside the box; the miniature run recovers a synthetic Eq. (8)
+to 1e-6 and passes `--check`. L23 pins, the `mode="ztt"` pin and the
+emulator digest unchanged. Suite 890 passed / 5 skipped with the data, 810 /
+85 without; ruff clean.
+
+**Tests:** `robust/tests/test_ztt_pb24.py` (25 items, 17 functions): the committed fit through
+`ztt`, the leak guard, the metrics' headline, the H table against the
+miniature's files (bit for bit, every realisation), interpolation
+properties (exact at nodes, linear in sec θs′ and in λ, flat outside,
+monotone, shapes) and its gradient, the variant's composition and default
+H, gradients and finiteness, the script's design matrices, `StreamingLSQ`
+against `lstsq` and its chunk determinism, exact recovery by the joint µd
+fit at eight suns and by the µ∞ fit, the node-to-quadratic step, and the
+end-to-end miniature run. `test_ztt.py`'s per-variant H test now uses each
+variant's own default.
+
+### 7c.9 Task 8b as built — Ψ_KLu and f_L refit jointly; the predictions fail
+
+**Nothing re-baselined.** `"l23"` and `"tt2017"` bit for bit; the two new
+`rrs_ZTT` options (`angular_model`, `floor`) default to each variant's own
+pair and to no floor there. `DEFAULT_VARIANT` stays `"l23"`.
+
+**Built.**
+- `design/py/fit_ztt_pb24_angular.py` → `design/ztt_pb24/angular_*`
+  (coefficients, metrics, probes, markdown, three figures). Window (θs,
+  θv_air ≤ 70°) of the realisation split, all 451 bands. **Linear in
+  D-space**: with 8a's µd and µ∞ and the exact FF Pbb, Equation (12)
+  inverts to a closure denominator `D* = [β(ψ)/bb]/(µd · rrs_PB24)` per
+  (sample, λ), and `D* − (a/bb)(1 + |cos θv|/µ∞) − 1/b̃b =
+  (a/bb)(|cos θv|/µ∞) F(ψ) − (1/b̃b − 1) f_L(ψ, λ)` is linear in the
+  coefficients of F and f_L. One streamed pass (1.50 G rows; chunks of 10
+  realisations, 4 staggered workers in a `systemd-run` scope, 15 min)
+  accumulates the **block normal equations** — the F block, the per-band
+  f_L blocks and their cross terms, float64, summed in chunk order — the
+  sufficient statistics of every linear fit in that column space; the
+  alternating passes for the bilinear f_L (12 rounds, fixed), the order
+  sensitivity and the residuals then run in memory. Weighting 1/D* per row.
+- **D1, the BRDF-shape test**: rrs(θv, Δφ)/rrs(nadir) at fixed
+  (realisation, θs, λ), per (θv_air, Δφ) node, for TT's pair on the 8a
+  terms, the O25 refit LUT (in Rrs) and the final variant.
+- **D2, the nadir ceiling**: Ψ_KLu/µ∞ := PB24's KLu/a plus a per-band
+  f_L(λ), nadir only, linear, with 8a's µd and with PB24's own.
+- `ztt.py`: `PSI_KLU_PB24_COEFFS` (F as a polynomial in u = 1 + cos ψ,
+  Legendre-accumulated in t = 2u − 1, converted exactly; five terms, TT's
+  order, decided before the fit), `FL_AVE_PB24` on `FL_AVE_PB24_WAVE` (451
+  values, mean 1, rounded to 1e-6), `FL_S_PB24`, `D_FLOOR_PB24` = (0.5, 0.01);
+  `F_psi_pb24`, `psi_KLu_pb24`, `f_L_pb24`, `denominator_floor_pb24` (a
+  one-sided softplus); `ANGULAR_MODELS`; `rrs_ZTT(variant="pb24")` complete,
+  its docstring stating that off-nadir Ψ_KLu is a calibration through rrs,
+  physical only at nadir.
+
+**Results, held out** (1,000 realisations, window; `angular_metrics.md`).
+
+| | ZTT (PB24), 8b | 8a variant (TT's pair) | note |
+|---|---|---|---|
+| median \| err \| | **10.86%** | 8.96% | Gordon 7.84% |
+| q90 / rRMS (finite) / non-physical | 24% / 21% / **0%** | 88% / 2.5e5% / 5.87% | unfloored 8b: 0.08% |
+| by θs, 0° → 70° | 7.7 → 18.7% | 9.8 → 12.4% | |
+| by θv_air, 0° → 70° | 11.4 → 10.0% | 4.4 → 13.9% | |
+| ψ ≥ 155° / 110.4–134° | 9.9 / 12.8% | 5.0 / 12.8% | |
+| bb/a < 0.001 / 0.001–0.01 / 0.01–0.1 / 0.1–0.59 / 0.59–2 / > 2 | 15.0 / 13.0 / 7.4 / 11.3 / 14.8 / 149% | 5.1 / 5.3 / 9.7 / 12.0 / 155 / 171% | |
+| D1 shape, pooled per θv 10° → 70° | 0.4 → 3.8% | 1.6 → 12.9% | O25 refit (Rrs): 0.5 → 2.8% |
+| D2 nadir ceiling (oracle KLu/a + f_L(λ)) | 2.84% (2.74% with PB24's µd) | | criterion 4% |
+| Ψ_KLu over 91–180° | 0.742–0.885, minimum near 113° | 1.02 (180°) … 1.32 (135°) | |
+| nadir Ψ_KLu/µ∞ ÷ KLu/a, 0° → 70° | 1.04 → 0.71 (16% median \| dev \|) | 1.20 at every sun | |
+| floor footprint (> 1e-4) | 0.35% | | D* ≥ 1.096 on the training window |
+
+**Predictions, outcomes.** D1's "> 5% at θv ≥ 40°" yes (7.7%; 5.6% at 30°
+already); "largest toward Δφ = 0" no — toward Δφ = 180° (129% at θv = 70°);
+"O25 below 2% everywhere" no (2.1–2.8% pooled at θv ≥ 50°, 5.3% per node).
+D2's "≤ 2.5%" no, narrowly (2.84%); below the 4% criterion, so the
+structure is sound at nadir. The joint refit's "4–6%" no (10.86%);
+"non-physical < 1%" yes (0%); "ψ ≥ 155° ≤ 3%" no; "110.4–134° < 10%" no;
+"monotone, within [0.8, 2.5]" no; "nadir within 5%" no; "floor under 1%"
+yes.
+
+**Why.** F(ψ) is exhausted: 3 to 7 terms give 15.5% rRMS in D alike. One
+function of ψ alone cannot carry both the nadir sun trend (K_Lu/a·µ∞ rises
+0.85 → 1.15 from θs = 0° to 70°, which TT's quartic follows at a constant
+1.20×) and the off-nadir view shape; dominated by 103 off-nadir geometries
+per sun, the refit follows the shape (D1 good) and loses the level (the by-θs
+column). In clear water D ≈ (a/bb)(1 + |cos θv| Ψ/µ∞), only Ψ/µ∞ matters,
+and its nadir spread at fixed θs (0.89–1.44, 16–84%) is IOP dependence
+that Ψ(ψ)/µ∞(X, L) does not have — the Q24 choice. **Measured in scratch**
+(the same fit with wider F columns, F(ψ) × modifiers; not shipped; held
+out, floored): (1, X) 7.97%; (1, X, L) **6.76%**; (1, X, L, cos θs_w)
+**5.83%** with the by-θs run 5.0 → 8.0% and D1 1.75% at θv = 70°;
++ X cos θs_w 5.69%; all 0% non-physical. The question (Q33 in the prompt
+doc) is which form 8c should ladder; the shipped form is Q24's.
+
+**Gate.** `--check` identical (JSON, markdown, PNGs). Probes through
+`rrs_ZTT(variant="pb24")` to 1e-12 without data, with the table H and with
+the data's H; the floor bit-invisible on every probe; constants == the
+committed JSON; leak digest 8a's. On the fixture: the closure D* returns
+rrs to 1e-13; the script's D-space pieces equal `rrs_ZTT`'s to 1e-12; the
+block normal equations equal a direct `lstsq` for both passes, and the
+statistics' residual the explicit one; a synthetic (F, s, FL) recovered to
+1e-8; Legendre → u to 1e-13; gradients vs FD through θv, Δφ, B_p to 1e-6;
+finite and differentiable where the unfloored D is negative; the miniature
+run passes its own `--check`. Suite 908 passed / 5 skipped with the data,
+828 / 85 without; ruff clean.
+
+**Tests:** `robust/tests/test_ztt_pb24_angular.py` (18): the committed fit
+through `rrs_ZTT`, the metrics' claims recomputed, the floor's properties,
+`f_L_pb24`'s interpolation and overrides, `psi_KLu_pb24` as a polynomial in
+cos ψ, the conversion, the switches (bit-identity of the other variants;
+the variant composed from every override), gradients, the closure, the
+D-space pieces, the normal equations, the synthetic recovery, the end-to-end
+miniature run. `test_ztt_pb24.py`'s composition test gains the two switches.
+
+### 7c.10 Task 8bb — the interim report (no code)
+
+`design/ztt_pb24/report_ztt_pb24_interim.md` (2026-11-18, Fable 5.1): the
+state of the ZTT-to-PB24 fit after 8a and 8b, written to stand alone —
+the acceptance rule, the data and conventions, Equation (12) and its
+pieces as MyST math with a term-by-term table of what `"pb24"` replaces,
+the closure-space form of the joint refit, the task 6 headline, 8a's
+H/µd/µ∞ and 8b's D1/D2/refit results with the prediction-versus-outcome
+table, why the Q24 form fails, the Q33 scratch table as "measured, not
+shipped", and Q33's options marked unanswered. Six committed figures reused
+by relative link; every number copied from `baseline_report.md`,
+`fit_metrics.md` and `angular_metrics.md`. No code or number changed.
+
+### 7c.11 Task 9 — a nadir-only variant, discussion opened (no code)
+
+2026-11-25 (Fable 5.2). JXP proposes "ZTT (PB24_nadir)": the M7 pattern
+fitted on PB24 at θv = 0 only, for satellite Rrs already corrected to
+nadir. Nothing built or measured. The reading and questions Q34–Q44 are in
+`rt_fit_pb24.md`, Q&A/ZTT (PB24_nadir): at nadir ψ stays within 135.5–180°
+for the window suns, each of µd, Ψ_KLu/µ∞ and f_L has its own PB24
+observable (`mu_d`, nadir `KLu`, nadir `rrs`), and the known numbers are
+Gordon 6.52%, ZTT (L23 µ∞, FF) ≈ 4.7% and the D2 ceiling 2.84% (held out).
+The open choices are the rung to ship (Q35), the gate and default (Q42),
+and whether this closes Q33 and replaces 8c (Q41).
+
+### 7c.12 Task 9b as built — "ZTT (PB24_nadir)"; the gate fails
+
+2026-11-25 (Fable 5.2). Decisions Q34–Q44: nadir only, TT's form (an
+IOP-independent Ψ_KLu(ψ), Q35 (b)), TT's factorisation Ψ_KLu/µ∞ (Q36),
+Ψ_KLu fitted to the measured K_Lu and f_L by closure (Q37 (a)), no B_p term
+(Q38), fitted in rrs (Q39), a `DomainWarning` off-nadir (Q40), 8c not run
+(Q41), PB24 alone (Q44).
+
+**Built.** `design/py/fit_ztt_pb24_nadir.py` → `design/ztt_pb24/nadir_*`
+(coefficients, metrics, probes, per-band CSV, three figures); in `ztt.py`
+`rrs_ZTT(variant="pb24_nadir")` with `psi_KLu_pb24_nadir`,
+`f_L_pb24_nadir` and their constants; 8a's H, µd and µ∞ and 8b's floor are
+reused. `conventions.DomainWarning` (moved from `hybrid`, re-exported).
+`robust/tests/test_ztt_pb24_nadir.py` (15 items).
+
+**The fit.** Training side of the realisation split, θv = 0, suns 0–70°,
+451 bands (14.4 M rows, in memory, ~95 s). Ψ_KLu: per sun the geometric mean
+of (KLu/a)·µ∞, then 1 + F(ψ), three terms in u = 1 + cos ψ (worst node
+misfit 0.73%), held flat below ψ = 130°. f_L = FL_AVE(λ)·(s0 + s1 sin ψ) by
+linear closure in D-space with that Ψ_KLu.
+
+**Measured** (held out; `nadir_metrics.md`). Gate (Q42): window median
+**11.00%** (< 4.0% required), non-physical 0%, L23 **11.79%** rRMS
+(≤ 3.40% required): **fail**; the default stays `"l23"` and the variant is
+opt-in. For scale: Gordon 6.52%; 8a's terms with TT's Ψ_KLu and f_L 4.36%
+(1.39% non-physical; 0% floored; L23 3.39%); the D2 ceiling 2.84%.
+Diagnostics, not shipped: Ψ_KLu = 1 + F(ψ)·(1, X, L) 4.81% (L23 8.07%); a
+direct K_Lu/a = N(θs)·Q(X, L) 3.51% (L23 5.94%); the least-squares optimum
+of any IOP-independent Ψ_KLu through rrs 11.03%.
+
+**Why.** PB24's nadir K_Lu/K∞ is not IOP-independent: at θs = 0 it runs
+from 1.00 at bb/a < 0.001 to 0.50 at bb/a > 0.6. One Ψ_KLu(ψ) fitted to all
+of it is 20% low in clear water, where K_Lu is half of Equation (12)'s
+denominator; TT's is right there and wrong in turbid water (the bb/a pole).
+No PB24-calibrated K_Lu, with or without IOP dependence, transfers to L23.
+Q45 asks what the variant should become.
+
+### 7c.13 Task 9c as built — "ZTT (PB24_nadir)" redefined, and the default
+
+2026-11-26 (Fable 5.2). JXP's answer to Q45: option (b), and make it the
+default.
+
+**The variant now.** `rrs_ZTT(variant="pb24_nadir")` = 8a's H table, µd and
+µ∞ (`diffuse_fraction_pb24`, `mu_d_pb24`, `mu_infinity_pb24`), the FF Pbb,
+**TT's own Ψ_KLu and f_L** (`angular_model="tt"`), and 8b's floor. Nothing
+new is fitted. It is `variant="pb24", angular_model="tt"` under its own
+name, with a stated domain: a concrete `theta_v` beyond `NADIR_TOL_DEG`
+(0.5°) or a concrete bb/a beyond `NADIR_BB_OVER_A_MAX` (0.5946) raises a
+`DomainWarning`; traced values pass silently. The measured-K_Lu fit of 9b
+(§7c.12) is kept as a record behind `angular_model="pb24_klu"`
+(`psi_KLu_pb24_nadir`, `f_L_pb24_nadir`); no variant uses it.
+
+**The default moved: a deliberate re-baseline.** `DEFAULT_VARIANT` is
+`"pb24_nadir"` (was `"l23"` since M7), so `forward(mode="ztt")` evaluates
+it. Pins moved, old values kept beside the new, by name:
+`test_env.py::test_the_backbone_path_produces_pinned_numbers` (mean
+2.891558e-3 → 2.915895e-3; `[0, 40]` 1.203589e-3 → 1.174192e-3) and
+`test_ztt_l23.py::test_default_backbone_with_ff_on_real_scenes_is_pinned`
+(3.135152e-3 → 3.165416e-3; 1.204367e-3 → 1.174950e-3). Tests that were
+about the L23 variant and reached it through the default now name it
+(`variant="l23"`): in `test_ztt.py` the θs gradient (the new default's H
+table has a node at 30°, where a central difference straddles the kink), the
+zenith trend, the pre-task-4 nadir reference (its `forward_ztt` entry is
+dropped; that path is pinned in `test_env`), the µd-ratio and vmap/jit
+tests and the PB24-fixture H test; in `test_ztt_l23.py` the closure round
+trip and the M7 acceptance gate; in `test_emulator.py` the three
+unusable-backbone tests (the new default is floored, so never unusable).
+`"l23"`, `"tt2017"` and `"pb24"` are bit for bit; the hybrid stays pinned to
+its emulator's backbone (`"tt2017"`), so its numbers and the emulator digest
+do not move.
+
+**Measured** (`design/ztt_pb24/nadir_metrics.md`, regenerated; held out,
+nadir, suns 0–70°). Window median **4.36%** (Gordon 6.52%, the L23 variant
+4.73%), q90 21.2%, non-physical 0%; 3.42% at θs = 0; **4.03%** inside
+bb/a ≤ 0.5946 (95.4% of values); 67% and 228% in the two bins beyond. In Rrs
+through the shipped downwelling Fresnel transfer 4.91% (4.42% at θs = 0;
+Gordon 7.37%). B_p-band split held out: 4.59%. L23 held-out rRMS: 3.39% with
+TT's H, 3.64% as called by default (PB24's H table); the L23 variant 2.90%.
+The Q42 gate: median clause **missed** (4.36% ≥ 4.0%), non-physical and L23
+clauses passed; the default is by decision (Q45), which `nadir_metrics.json`
+records.
+
+**Also changed.** `design/py/fit_ztt_pb24_nadir.py` scores the variant as
+redefined (ladder base → + µd → + µ∞ → + floor) with the measured-K_Lu fit
+as record rows, a bb/a-domain table, probes for both, and relabelled
+figures; `--check` identical. `reports/report_rt_elastic_model.md` is v1.2:
+a summary paragraph, §10 "Update (M8)", three figures reused as copies of
+committed `design/ztt_pb24/` figures (`make_report_figures.py::
+copy_pb24_figures`; `DOCS_FIGURES` now eleven). 8c and 8d were not run
+(Q41); this section and the report's §10 close the ZTT arm of M8.
+
+**Hand-off.** (1) Task 10: a prompt doc to optimise the O25 form for nadir
+viewing. (2) Why PB24-calibrated K_Lu models fail on L23 at small sun
+angles (8.2% at 0°, 1.5% at 60° for the direct fit). (3) The emulator
+retrain on the surviving backbone (Q28), including a `DomainWarning` for an
+"l23" emulator without `ff_B` (review finding 1b). (4) µ∞'s B_p term (Q22)
+stays unbuilt: at nadir the variant's error is flat in B_p. (5) A nadir
+refit of the Fresnel transfer's two numbers (0.84% against 1.53%) is
+measured and not shipped.
+
+### 7c.14 Task 10 — the O25-nadir prompt doc (no code)
+
+2026-11-26 (Fable 5.2). `claude_prompts/RT/rt_fit_o25_nadir.md` opens
+milestone M9: optimise the O25 form for nadir viewing on PB24. It records
+what M8 measured (the node refit reads 1.16% median in `Rrs` at nadir, held
+out, against 3.09% as published and 4.91% for ZTT (PB24_nadir)), six draft
+tasks and questions Q1–Q16. M9's record will be §7d.
+
+## 7d. M9 — the O25 form at nadir
+
+*Status: **complete** (tasks 1–7 and step 6b done, 2026-12-08;
+§7d.1–§7d.7). Decisions Q1–Q33 and the tasks are in
+[`claude_prompts/RT/rt_fit_o25_nadir.md`](../claude_prompts/RT/rt_fit_o25_nadir.md).*
+
+M9 takes the O25 form (Pitarch et al. 2025), refit per node already the best
+elastic model scored on PB24 at nadir (1.16% median in `Rrs`, held out), and
+optimises it for nadir viewing: the fitting objective, and G's smooth in θs.
+The four-coefficient, wavelength-independent form is kept (Q4 (a), Q5 (a)).
+
+### 7d.1 Task 1 as built — the O25 module, and the nadir code in the package
+
+2026-12-07 (Opus 5.5). A refactor: **no number moved.**
+
+**The O25 code** (Q12, Q19 (b)). Everything O25 left
+`robust/rt/baselines.py` for a new `robust/rt/o25.py`, verbatim but for its
+docstring: `O25_L23_REFIT`, `O25_RRS_CEILING`, `o25_coefficients`,
+`Rrs_o25`, `rrs_o25`, `fit_o25`, `O25Table`, `fit_o25_table`, and the
+published-LUT reader (`O25_DIR_ENV`, `O25_PUBLISHED_*`, `o25_checkout_dir`,
+`o25_published_table`). `baselines` keeps standard Gordon and re-exports
+nothing. Every importer now uses `from robust.rt import o25 as O25`: the
+tests (`test_conventions`, `test_o25_published`, `test_pb24_baseline`,
+`test_validation`, `conftest.o25_checkout_available`) and seven `design/py`
+scripts (`reproduce_o25`, `run_pb24_baseline`, `run_pb24_validation`,
+`run_validation`, `run_ztt_l23`, `train_emulator_pb24`,
+`fit_ztt_pb24_angular`). `robust.rt.__init__` imports `o25`; the Sphinx API
+page and `docs/model/{baselines,overview}.md` point at the new module. The
+30 O25 tests of `test_baselines.py` moved to `test_o25.py` unchanged (19 stay;
+49 before). `hybrid.py` and `validation.py` mention O25 only in prose, which
+needed no change. Two strings that `reproduce_o25.py` writes into its
+committed report still say `baselines.o25_published_table`; they were left,
+because changing them would break its byte-for-byte `--check`.
+
+**The nadir code** (Q15 (b)), from `design/py/fit_ztt_pb24_nadir.py`:
+
+- `robust.rt.data.pb24`: `NadirBatch` (`(n, S, W)` reflectances, H, KLu,
+  µd; `(n, W)` a, bb_w, bb_p, B_p; `(n, W, 2)` the FF mixture; `window`,
+  `take`, and `iops()`/`phase_params()`/`geometry()` flattened
+  realisation-major over `n·S` rows), `load_nadir`, `nadir_azimuth_spread`,
+  `split_realisations`, `NADIR_IOP_FIELDS`. The batch holds only dataset
+  quantities. ZTT's pieces (Equation (12), ψ, KLu/a, Gordon) stay in the
+  script, whose `Nadir` now subclasses `NadirBatch` and extends `_subset`.
+- `robust.rt.validation`: `error_stats` (was `stat`), `bin_labels`,
+  `bin_index`, `nadir_summary` (was `summary`; the bins, classes and an
+  optional domain are now arguments, so O25 can be scored without ZTT's
+  bb/a domain), `l23_zenith_scores` (the scoring half of the L23 check), and
+  the bins `NADIR_{BBA,ETA,BP}_EDGES`.
+- `robust.rt.conventions`: `fit_nadir_transfers`, `apply_nadir_transfer`,
+  `nadir_transfers` and the two shipped-transfer names. They went to
+  `conventions` rather than `validation` because the Fresnel fit they wrap
+  lives there.
+
+The script imports them back; its `raw_iops_of` is gone (the probes read the
+batch's own IOPs, the same arithmetic) and `B_p` is `(n, W)` (it was
+`(n, 1, W)`).
+
+**Tests.** `test_pb24_nadir.py`, 14 functions (15 cases), on the cache
+miniature and synthetic data, no `$OS_COLOR`: shapes; IOPs as component sums;
+`rrs`/`Rrs` read at the nadir node, with an azimuth spread of 0; agreement
+with `load_batch`'s θv = 0 samples; `take`; ascending ids; container order;
+the committed splits; the scoring against hand-computed answers; and the
+nadir transfer, which a refit recovers and which equals the shipped
+`FresnelTransfer` at nadir to 1e-12.
+
+**Gate: passed.** `fit_ztt_pb24_nadir.py --check` identical and
+`reproduce_o25.py --check` byte-identical (all three files). The suite: 946
+passed, 5 skipped with the data (931 passed, 5 skipped before; the 15 new are
+`test_pb24_nadir.py`); 862 passed, 89 skipped, none failed with `$OS_COLOR`
+and `$PAB_DATA_DIR` unset and `$O25_DIR` pointing nowhere. ruff check and
+format clean on `robust` and `design`. No O25 identifier is left in
+`baselines.py` (its docstring names the new module and the prompt doc).
+
+### 7d.2 Task 2 as built — the nadir baseline under every objective
+
+2026-12-07 (Opus 5.5). `design/py/run_o25_nadir.py` (`--check`) writes
+`design/o25_nadir/baseline_*`: `node_tables.json`, `metrics.{json,md}`,
+`per_band.csv`, `breakdowns.csv` and three figures. It runs in 71 s in one
+process.
+
+**What it does.** The O25 form at θv = 0 is fitted as a node table (four G's
+per sun, ten suns) on the realisation split's 4,000 training realisations,
+once per objective, as one closed-form weighted `lstsq` per sun. The eight
+objectives are P0/P1/P2, the same with the 0.06 cut, PACE and PACE5. Q25
+dropped BAND. Each table is scored on the 1,000 held-out realisations, suns
+0–70°, all 451 bands. The references are O25 as published (the LUT's θv = 0
+column, the same at all 13 azimuths, in sample), ZTT (PB24_nadir) and Gordon,
+through the shipped downwelling transfer. Also scored:
+
+- two OLCI-band fits (the probe's);
+- one P2 fit to PB24's `rrs`;
+- `rrs` through the inverse transfer;
+- the B_p-band split (refit on its own training side);
+- L23 (never fitted).
+
+**Added to the package.**
+
+- `robust.rt.o25`: `O25_OBJECTIVES`, `O25_PACE5_FRACTION`, `o25_albedos`,
+  `o25_objective_weights`, `fit_o25_weighted` (rows scaled by √w, zero
+  weights dropped) and `Rrs_o25_nodes`.
+- `robust.pace.noise`: `PACE_NOISE_CSV`, `read_sigma_typical`, and
+  `sigma_typical_at`, which is NaN outside 400–699 nm (Q23 (b)).
+- `robust.rt.conventions`: `invert_nadir_transfer`.
+
+The tests are in `test_o25_nadir.py`: 15 functions with 8 parametrised
+cases. `fit_o25_weighted` agrees with `fit_o25_table` (both P2 and P0c) to
+1e-9. The script runs end to end on the miniature and passes `--check`. The
+committed run's digest and gate record are checked.
+
+**Results** (held out, `Rrs`, median / q90 %): P0 2.89 / 6.95, P1 1.87 /
+6.06, **P2 1.16 / 3.77**, P0c 3.11 / 11.38, P1c 2.08 / 6.63, **P2c 1.13 /
+3.72**, PACE 4.55 / 8.77, PACE5 1.66 / 5.49. The references read: published
+3.09 / 11.68, ZTT 4.91 / 23.06, Gordon 6.53 / 17.39.
+
+- In `rrs`, P2 reads 1.68% through the transfer and 1.37% fitted to `rrs`
+  directly. ZTT reads 4.36% and Gordon 6.52%, as in M8.
+- On the B_p-band split, P2 reads 0.96% and P2c 0.91%.
+- On L23 (held out, `Rrs`), P2 reads 1.45% and P2c 1.41%, against 5.22% for
+  the published table and 0.71% for the L23 refit.
+- No node table produces a non-physical value.
+
+**The predictions.**
+
+- P2 and P0c reproduce: **as predicted**.
+- PACE reads 4.55%: **outside** the predicted 2–3.5%. It is worse than P0c
+  both in the red and in the blue, so its band prediction failed too.
+- PACE5 reads 1.66%, between P2 and P1: **as predicted**.
+
+PACE has the lowest RMS in PACE noise units of all models (7.28, against
+8.23 for P2), which is what it minimises, so the fitter is right. The
+objective itself is the problem. Within a band it is an absolute fit, and
+PB24's `Rrs` runs to 0.19 sr⁻¹, five times the brightest PACE match-up.
+
+**Gate.** The committed numbers reproduce: P2 1.1632 / 3.7715 / 2.3899 and
+P0c 3.1103 / 11.3769 / 6.4048, both to every digit; the published table
+3.0930 / 11.6810 / 6.5451 (q90 3.08 × 10⁻⁴ pp from the committed value).
+The probe table reproduces in every cell but one. Its P2c absolute RMSE is
+1.1045 × 10⁻³, which prints as 1.10 against the doc's 1.11. That one-digit
+miss is recorded (`probe_misses`) and was not adjusted. The probe's
+`Rrs`-bin shares are of the *training* window rows, not the held-out ones;
+they reproduce exactly there. The strict gate therefore reads FAIL, on that
+single cell.
+
+### 7d.3 Task 3 as built — ceilings and the θs polynomial, measured
+
+2026-12-07 (Opus 5.5). `design/py/ceilings_o25_nadir.py` (`--check`; 89 s)
+writes the following to `design/o25_nadir/`:
+
+- `ceilings_scores.csv`, `ceilings_residuals.csv`, `ceilings_bbw.csv`;
+- `poly_scores.csv`, `poly_coefficients.csv`, `poly_node_tables.csv`;
+- `ceilings_report.md` and `poly_fig_delta.png`.
+
+The objectives are P2, P2c and PACE5 (Q26 (c)). Fits are on the realisation
+split's training side; scores are held out at the window suns. Nothing ships
+and nothing is thresholded. The tests are in `test_o25_nadir.py`: the joint
+polynomial fit equals the stacked fit to every point, a cubic is recovered
+exactly, the exact constraint holds, and the script runs on the miniature
+with `--check`.
+
+**The joint polynomial fit, exactly and cheaply.** Each sun's weighted
+problem is reduced to its 4 × 4 QR factor (R_k, Qᵀy_k). The Legendre
+coefficients θ then minimise Σ c_k‖R_k M_k θ − Qᵀy_k‖², which is identical
+to the joint fit to all 14 M training points. The node G's that the factors
+give agree with the direct `lstsq` to rounding. The θs = 0 constraint uses
+the null-space method. The variable is t ∈ [−1, 1] over
+µ = cos θs_w ∈ [0.7129, 1].
+
+**Ceilings under P2** (held out, median %; the node table reads 1.16 with
+40 numbers):
+
+| form | median | Δ | numbers |
+|---|---|---|---|
+| + ω_w³, ω_p³ | 0.87 | −0.29 | 60 |
+| + ω_w ω_p | 1.09 | −0.07 | 50 |
+| + both | 0.82 | −0.35 | 70 |
+| G's linear in H (a spectral factor per sun) | 0.92 | −0.25 | 80 |
+| free G per (sun, band) | 0.86 | −0.30 | 18,040 |
+| G's per B_p bin | 1.04 | −0.12 | 240 |
+
+P2c gives the same within 0.04 pp.
+
+- **H is not a sky input here.** PB24's H is a function of (θs, λ) alone:
+  its spread across realisations at a fixed sun and band is exactly 0. So
+  "G's linear in H" is a smooth spectral factor, and the H residual cannot
+  be separated from band and sun. The report says so.
+- **B_p.** At fixed (ω_w, ω_p), the node table's signed residual falls
+  monotonically with B_p: +1.48, +1.18, +0.42, +0.01, −0.35, −0.21% over
+  the six bins. 80% of points sit in the 0.01–0.02 bin, where it is zero.
+  Per-B_p tables halve the error in the two lowest bins (1.26 → 0.61 and
+  2.22 → 0.54%) but move the window median only 0.12 pp.
+- **PACE5** gains −0.30 pp from the cubic terms and nothing from a free
+  per-band G (+0.03).
+
+**The water model (Q9).** `conventions.bb_w` is 0.35% above the files'
+bb_w. With `mode="extrapolate"` it costs +0.01 pp. With the default
+`"clamp"` it costs +0.09 pp and +0.7 pp in q90, because its table stops at
+750 nm and the clamped value is up to 31% high at 800 nm.
+
+**The θs polynomial** (largest |Δ| against the node table's per-sun median,
+0–70°, pp; equal sun weights):
+
+| degree | P2 | P2c | PACE5 |
+|---|---|---|---|
+| 1 | 1.275 | 1.403 | 1.683 |
+| 2 | 0.287 | 0.316 | 0.243 |
+| 3 | 0.037 | 0.037 | 0.045 |
+| 4 | 0.034 | 0.036 | 0.055 |
+| 5 | 0.017 | 0.020 | 0.031 |
+
+- The Q3 prediction (a cubic within 0.05 pp at every sun) holds **as
+  predicted** for all three objectives.
+- The worst sun for degrees 3–4 is 30° (+0.03 to +0.05 pp).
+- Weighting θs = 0 more (2×, 4×, 8×, exact) moves the θs = 0 Δ from +0.019
+  to 0 for P2. It raises the cubic's worst Δ only to 0.043 pp, and the
+  window median does not move (1.165–1.169%).
+- Outside the window every polynomial extrapolates poorly: the P2 cubic
+  reads +0.96 pp at 80° and +1.62 pp at 87.75°.
+
+### 7d.4 Task 4 — the design discussion
+
+2026-12-07 (Fable 5.2). **No code, no run, no new number.** Six questions,
+Q27–Q32, are in the prompt doc's Q&A/Design, each with options and a
+recommendation drawn from §7d.2 and §7d.3. They are **open until JXP
+answers**; task 5 builds what the answers say, not what is recommended
+here.
+
+| | question | recommendation |
+|---|---|---|
+| Q27 | which objective ships | P2 (1.16 / 3.77%; L23 1.45%) |
+| Q28 | the degree in cos θs_w | cubic, 16 numbers (largest \|Δ\| 0.037 pp) |
+| Q29 | the θs = 0 weight | the exact constraint (Δ = 0 at θs = 0; 0.043 pp at 30°) |
+| Q30 | the task-6 gate | medians ≤ 1.21% (window, θs = 0), q90 ≤ 4%, no non-physical value, L23 below 2.90% pooled and per sun |
+| Q31 | reopen Q4 or Q5 | no; the cubic terms (−0.29 pp, 20 numbers) go to the hand-off |
+| Q32 | the water model | no default changed; `mode="extrapolate"` documented beyond 750 nm |
+
+- **PACE5 and the degree rule.** With θs = 0 weighted 8× or exactly,
+  PACE5's cubic reads 0.051 and 0.053 pp, degree 4 misses at every weight
+  (0.055–0.061), and the rule would ask for degree 5. P2 and P2c stay at or
+  below 0.043 pp.
+- **The L23 line of the gate** is ambiguous between the pooled score and
+  each sun. Only PACE5 is sensitive to it (2.44% pooled, 3.90% at 60°).
+- **The ceilings have no L23 score.** Task 3 scored them on PB24's
+  realisation split only, which is the main reason Q31 recommends against
+  shipping the cubic terms now.
+- Above 70° the polynomial is extrapolated with a `DomainWarning` (Q21);
+  not asked again.
+
+### 7d.5 Task 5 as built — "O25 (PB24_nadir)" fitted and shipped
+
+2026-12-07 (Opus 5.5). JXP took every task 4 recommendation: P2 (Q27 (a)),
+a cubic (Q28 (a)), θs = 0 exact (Q29 (d)), the gate with L23 pooled and per
+sun (Q30 (a)), the four-coefficient form (Q31 (a)), no water-model default
+changed (Q32 (a)). **No pinned number moved**; the package only gained names.
+
+- **The fit.** `design/py/fit_o25_nadir.py` (`--check`; 5 s, one process)
+  is task 3's fit (`ceilings_o25_nadir.sun_factors`, `fit_poly`) at those
+  choices: per-sun 4 × 4 QR factors of the P2-weighted node problems on the
+  4,000 training realisations (1,804,000 points per sun, all 451 bands, the
+  files' bb_w), the Legendre series in t fitted jointly to the window suns,
+  the θs = 0 G's held to the node fit by the null-space method. It writes
+  `design/o25_nadir/pb24_nadir_{coefficients.json, probes.json, fit.md}`.
+  Predictions, both met: the 16 coefficients equal task 3's (P2, 3, exact)
+  row to 1.9e-13 (relative; the CSV prints 13 digits), and |G_poly(0) −
+  G_node(0)| = 2.8e-17.
+- **The model** (`robust/rt/o25.py`): `O25_PB24_NADIR_LEGENDRE` (4 × 4),
+  `O25_PB24_NADIR_MU_RANGE` (cos θs_w at 70° and 0°),
+  `O25_PB24_NADIR_THETA_S_MAX` (70°), `O25_PB24_NADIR_THETA_V_TOL` (0.5°),
+  the leak guard (`O25_PB24_NADIR_N_TRAINING`, `_TRAINING_DIGEST`) and
+  `_PROVENANCE`; `o25_pb24_nadir_coefficients(theta_s)` (µ =
+  sqrt(1 − sin²θs/n²), the Legendre recurrence in jnp: smooth at every
+  node, dµ/dθs = 0 at θs = 0); `Rrs_o25_nadir` and `rrs_o25_nadir` with the
+  forward signature `(iops, phase_params, geometry, wave)`, `phase_params`
+  and `wave` ignored. `rrs` goes through the shipped downwelling Fresnel
+  transfer by default (`FRESNEL_TD_A0/B`, using `geometry.diffuse_fraction`
+  when set), the transfer task 2's `rrs` scores use. A concrete θv > 0.5°
+  or θs > 70° raises `DomainWarning`; traced values pass. The docstring
+  states elastic only (Q14), the bb_w cost of each `conventions.bb_w` mode
+  (Q32), and that these are our coefficients for the published form (Q13).
+  Not wired into `forward` (Q12 (b) waits for task 6).
+- **Tests** (`robust/tests/test_o25_pb24_nadir.py`, 25 cases): the
+  constants equal the JSON exactly; the digest is the realisation split's
+  training side; the 30 probes (three per node sun, 80° and 87.75°
+  included) re-evaluate through the package without the data to 1e-12 in
+  G, `Rrs` and `rrs` (measured 6e-16); the θs = 0 G's equal the node fit to
+  1e-15; float64 `jax.grad` in a, bb_w, bb_p and θs against central
+  differences at the ten node suns and three between (rtol 1e-6; θs = 0 a
+  stationary point); no slope jump at the nodes; the transfer equals the
+  NumPy nadir transfer; the domain warnings; the script end to end on the
+  miniature with `--check`.
+
+### 7d.6 Task 6 as built — the acceptance gate: **passed**
+
+2026-12-07 (Opus 5.5). `design/py/accept_o25_nadir.py` (`--check`; 25 s,
+one process) scores the shipped model **through the package**
+(`Rrs_o25_nadir` / `rrs_o25_nadir`, float64; the script refuses to run in
+float32) with `run_o25_nadir.py`'s own scoring, breakdown and L23
+functions, imported, so task 2's committed files did not change. Beside it:
+the P2 node table, refit here (it reproduces task 2's committed window and
+per-sun scores exactly), O25 as published and ZTT (PB24_nadir). It writes
+`design/o25_nadir/acceptance_{metrics.json, metrics.md, breakdowns.csv,
+per_band.csv, fig_per_sun.png}`.
+
+**The gate (Q30 (a)), held out, realisation split, nadir, suns 0–70°, all
+451 bands, `Rrs`: PASS on every clause.**
+
+| clause | O25 (PB24_nadir) | bar |
+|---|---|---|
+| window median | 1.165% (node table 1.163) | ≤ 1.21%, ≤ node + 0.05 pp |
+| θs = 0 median | 1.163% (node table 1.163) | ≤ 1.21%, ≤ node + 0.05 pp |
+| q90 | 3.78% | ≤ 4% |
+| non-physical values | 0 at every sun | none |
+| L23 rRMS, pooled; 0° / 30° / 60° | 1.44; 0.86 / 1.12 / 2.06% | < 2.90% each |
+
+Reported, not gated:
+- `rrs` 1.71 / 4.01% (node table 1.68 / 4.01). The package transfer equals
+  task 2's NumPy transfer exactly.
+- 80° and 87.75°: 3.80 and 4.89%, against the node table's 2.88 and 3.21%
+  (the extrapolation measured in task 3).
+- B_p-band split, each form refit on its own training side: 0.97% (node
+  table 0.96%).
+- Every `Rrs` breakdown is within 0.061 pp of the node table's. The
+  largest gaps are η_bb > 0.9 (+0.061) and 500–550 nm (+0.060).
+- PACE noise units: median 0.113 σ, 80.8% within 1 σ.
+
+Every prediction written before the run held. Q12 (b), whether `forward`
+can select it, is put to JXP as **Q33** with the numbers; nothing in
+`forward` changed. Tests: three more in `test_o25_pb24_nadir.py` (the
+script end to end on the miniature with `--check`; the float64 guard; the
+committed gate).
+
+**6b — the opt-in mode (Q33 (c)), 2026-12-08 (Opus 5.5).** JXP chose (c):
+`forward` can select the model now, the default stays ZTT, and the emulator
+retrain against it is the next milestone's first item.
+
+- `robust.rt.hybrid.MODES` is now `("ztt", "emulator", "hybrid",
+  "o25_nadir")`. This is a deliberate edit of a frozen enumeration (§8.0),
+  made together with its two pins in `test_env.py`.
+- `rrs_forward(..., mode="o25_nadir")` is exactly `o25.rrs_o25_nadir`.
+- `forward(..., mode="o25_nadir")` is exactly `o25.Rrs_o25_nadir`, the
+  model's own `Rrs`, bit for bit. It is **not** `rrs_to_Rrs` of the
+  `rrs`: O25 is defined above the surface, so a round trip through the
+  nadir constants would add a transfer error that is not the model's. For
+  this mode alone, the two entry points are related by the shipped
+  downwelling Fresnel transfer. The return convention of §8.0 (`forward`
+  gives `Rrs`, `rrs_forward` gives `rrs`) holds.
+- The emulator, `check_domain` and `on_out_of_domain` are ignored, as for
+  `"ztt"`; an invalid `on_out_of_domain` still raises.
+- `inelastic` must be `None`: the model is elastic only (Q14), and this
+  raises `ValueError`.
+- Every existing mode, default and pinned number is unchanged.
+- Tests (in `test_o25_pb24_nadir.py`): both entry points equal the model
+  bit for bit; the mode loads no emulator and rejects `inelastic`; it is
+  differentiable through `forward`.
+- `docs/model/forward.md` and `overview.md` list the mode.
+
+### 7d.7 Task 7 — M9 closed
+
+2026-12-08 (Fable 5.2). No package code changed and no number was
+recomputed.
+
+**Written.** `reports/report_rt_elastic_model.md` is now version 1.3. Its new
+§11 "Update (M9)" covers the model, the objective study, the ceilings, the
+gate, the opt-in mode, the limits and the hand-off. The document map is now
+§12. Three figures are reused as byte-for-byte copies of committed ones:
+
+| `reports/` | `design/o25_nadir/` |
+|---|---|
+| `fig_o25_nadir_objectives.png` | `baseline_fig_objectives.png` |
+| `fig_o25_nadir_rrs_bins.png` | `baseline_fig_rrs_bins.png` |
+| `fig_o25_nadir_per_sun.png` | `acceptance_fig_per_sun.png` |
+
+`reports/make_report_figures.py` gained `O25_NADIR_FIGURES` and
+`copy_o25_nadir_figures`, and `DOCS_FIGURES` in
+`docs/figures/make_docs_figures.py` now lists fourteen figures. The docs
+build fails if a listed figure is missing, so the three new PNGs must be
+committed with the report.
+
+**The review** (the diff since `dac7fd3`, and the uncommitted step 6b). No
+error was found in a fit or in a gated number: the training and held-out
+sides are separate everywhere, the window is θs ≤ 70°, and the joint
+polynomial fit and its θs = 0 constraint are right. Findings, ranked; none
+was fixed in code:
+
+1. **Licence, for JXP.** `run_o25_nadir.py:480` writes the θv = 0 column of
+   the published LUT (10 suns × 4 G's, 40 numbers, read from the GPL-3.0
+   checkout) into the committed `baseline_node_tables.json`
+   (`published_theta_v_0`), and prints its θs = 0 row in
+   `baseline_metrics.md`. That is against "nothing from the O25 checkout is
+   committed" (Q13; M8 Q17 (a)). The provenance string beside it holds a
+   local absolute path. Because of it, the script's `--check` is
+   byte-identical only with the checkout present.
+2. **The extrapolation numbers in `o25.py` are another fit's.**
+   `o25.py:999` and the warning text at `:1100` quote +0.96 / +1.62 pp at
+   80° / 87.75°. Those are the equal-weight cubic's. The shipped
+   θs = 0-exact cubic reads +0.92 / +1.68 (`acceptance_metrics.md`).
+3. **A stale docstring.** `Rrs_o25_nadir` (`o25.py:1124`) says "task 6
+   scores this model". Task 6 has: 1.165 / 3.78%.
+4. **Noise units on `rrs` rows.** `run_o25_nadir.score` (`:283`) divides
+   every error by PACE's *above-water* σ. The `rrs` rows of the noise-unit
+   columns in `acceptance_metrics.md` are therefore not meaningful. The
+   `Rrs` rows are. Reported, never gated.
+5. **Two checks that are stated and not enforced.**
+   `accept_o25_nadir.py:304` records whether the refit node table
+   reproduces task 2, but it is not a gate clause, and the gate does not
+   compare the run's digest with the shipped one.
+6. **Thin tests.** The exact-constraint fit is tested only for satisfying
+   the constraint, at degrees 1 and 2 (`test_o25_nadir.py:319`). Both
+   synthetic polynomial tests use an all-true window (`:296`, `:316`). The
+   "equals task 3" check (`fit_o25_nadir.py:192`) compares the same code
+   with itself. `test_committed_tables_reproduce_their_probe_numbers`
+   (`:232`) compares no committed number.
+7. **`rrs_o25_nadir` without H.** The transfer uses the direct beam alone
+   when `geometry.diffuse_fraction` is unset (`o25.py:1222`). The 1.71%
+   that `hybrid.py`'s docstring quotes was measured with PB24's H. A design
+   question, in the hand-off.
+8. **`hybrid.py`'s module docstring** still says "all three options"
+   (`:5`) and, since M8, wrongly that `mode="ztt"` is "ZTT (L23 µ∞)"
+   (`:21`).
+9. **Reporting details in `run_o25_nadir.py`.** A fixed sentence says every
+   median cell agrees whenever any probe cell misses (`:797`). The
+   committed-number gate compares the median only (`:565`). Both scripts
+   exit 0 on a gate FAIL.
+10. **Dead code.** `ceilings_o25_nadir.py`: `CEILINGS` (`:88`), three
+    computed and unwritten entries (`:434`, `:467`, `:474`), a stale
+    docstring (`:239`). `pb24.split_realisations` (`pb24.py:2418`) tests a
+    leak that `setdiff1d` has already made impossible.
+    `validation.error_stats` (`:1162`) returns fewer keys for an empty
+    selection.
+
+Fixed, prose only: `docs/model/forward.md` and `overview.md` still said
+"three modes" in two sentences and a heading beside the four-value `MODES`.
+Not fixed and older than M9: `docs/reports/index.md` describes the elastic
+report as version 1.0 with 3 figures, and `docs/conf.py:248` says "eight
+figures".
+
+**The hand-off** is report §11 ("Hand-off"): the emulator retrain against
+O25 (PB24_nadir) as the next milestone's first item, with the space and the
+geometry to decide first (Q33 (c)); PACE noise outside 400–699 nm
+(Q23 (c)); the cubic ω terms, unmeasured on L23 (Q31); and what tasks 6 and
+6b left open (the transfer behind `rrs_o25_nadir`, θs > 70°, the water
+model, the P2c probe digit, finding 1).
+
+
+**Fixed after the review** (2026-12-08, Opus 5.5). These are findings 1, 2,
+3 and 8. The rest stay open, as the hand-off says.
+
+- **Finding 1 (licence).** `run_o25_nadir.py` no longer writes the
+  published G's. `published_theta_v_0` now records only the checkout's
+  commit and the azimuth spread, and the θs = 0 row is gone from
+  `baseline_metrics.md`. Task 2's files were regenerated, and only those
+  lines changed: no score, CSV or figure moved, and `--check` is
+  identical. The values remain in the git history (commit `3530cea`); only
+  JXP can decide whether that needs rewriting.
+- **Findings 2 and 3.** `o25.py` now quotes the shipped cubic's
+  extrapolation (+0.92 / +1.68 pp; 3.80 / 4.89%) and task 6's scores.
+- **Finding 8.** `hybrid.py`'s module docstring names the fourth mode and
+  the current `"ztt"` default.
+
+### 7d.8 Step 8b as built — the inelastic terms on `mode="o25_nadir"`
+
+2026-12-25 (Opus 5.5), from JXP's answers to IQ1–IQ6
+(`rt_fit_o25_nadir.md`, Q&A/Inelastic RT). Q14 is reversed for `forward`
+only: the fitted model stays elastic.
+
+**Built.**
+
+- `hybrid.py`:
+  - `_check_o25_elastic` is gone. The `a_ph` / `a_cdom` / emulator
+    fail-fast checks moved into `_check_inelastic_inputs`, which every mode
+    shares.
+  - The composition law moved into `_apply_inelastic_Rrs` (in `Rrs`, no
+    transfer). `_apply_inelastic` calls it between its two conversions,
+    with the same arithmetic in the same order. Its `None` and all-off
+    branches still return the same object.
+  - `_o25_nadir_Rrs` composes onto `Rrs_o25_nadir`.
+    `forward(mode="o25_nadir")` returns it, and `rrs_forward` puts it
+    through O25's own transfer.
+  - With `inelastic=None` or every process off, both functions take the
+    step 6b code path unchanged.
+  - `corrections=None` loads the trained δ_R/δ_F heads (IQ2).
+- `INELASTIC_THETA_S_MAX = 60` and `_warn_inelastic_sky`: a concrete
+  θs > 60° with a process on raises `DomainWarning`; traced angles stay
+  silent (IQ3 (a)).
+- `o25.o25_nadir_Rrs_to_rrs` is the single definition of O25's `Rrs` →
+  `rrs` transfer. `rrs_o25_nadir` calls it too.
+- The limits below 400 nm and beyond 750 nm are documented on the mode
+  (IQ4); there is no warning for them.
+
+**Tests.**
+
+- `test_o25_nadir_inelastic.py` has 18 tests on the committed L23
+  inelastic fixture:
+  - the hand composition to 1e-12, with the heads, analytic only, Raman
+    only, and with CDOM;
+  - the default corrections are the heads;
+  - `None` and all-off are bit-identical for both functions;
+  - `rrs_forward` is O25's transfer of `forward`;
+  - float64 finite-difference gradients in `a`, `bb_w`, `bb_p`, `a_ph`,
+    `phi_C` (exactly linear) and θs (at 12° and 45°, off the sky anchors);
+  - the 60° warning, including silence under `jit`;
+  - the input guards.
+- In `test_o25_pb24_nadir.py`, step 6b's "elastic only" `ValueError` test
+  was replaced, renamed `test_forward_mode_o25_nadir_needs_no_emulator`.
+  It now checks that a Raman-only call ignores the emulator.
+
+**The L23 number.** `design/py/o25_nadir_inelastic_l23.py` (`--check`)
+writes `design/o25_nadir/inelastic_l23.{md,csv}`. It scores through the
+package `forward` on L23 scene_test, which has 1,992 samples. Every row
+matches task 8's prediction to the printed digit:
+
+| model | truth | median % | rRMS % | 400–750 nm median / rRMS % |
+|---|---|---|---|---|
+| O25 + Raman + fl | X4 | 0.67 | 2.62 | 0.58 / 1.33 |
+| O25 + Raman | X2 | 0.69 | 2.63 | 0.60 / 1.36 |
+| O25 elastic | X1 | 0.62 | 1.44 | 0.59 / 1.36 |
+| ZTT + Raman + fl | X4 | 2.57 | 4.69 | 2.43 / 4.30 |
+| oracle (true terms) | X4 | 0.60 | 1.42 | 0.56 / 1.33 |
+
+The rRMS excess over the oracle is all at 350–400 nm (3.36 / 6.56%), where
+the Raman excitation is clamped.
+
+**Gate.** See the 2026-12-25 step 8b log in `rt_fit_o25_nadir.md` for what
+ran and what could not run on this machine.
+
+### 7d.9 Task 9: ready for a PR (2026-12-25, Fable 5.2)
+
+No model code or number changed. The work was the checks and the docs site.
+
+**The checks, as found.** CI on `fit-pb24` had been red on two jobs for the
+whole branch. Both were reproduced on `profx` in fresh environments built
+from the workflow's own install lines.
+
+| job | cause | fix |
+|---|---|---|
+| sphinx (`-W`) | 54 warnings from M7–M9 docstrings: prose with a colon on the first line of a `#:` comment (napoleon reads "type: description"), `\|error\|` read as a substitution, and roles pointing at modules that are not on the API page | the docstrings reworded at source; two families added to `nitpick_ignore_regex` in `docs/conf.py` (choice sets `{"a", "b"}`; shape strings that start with an ellipsis) |
+| pytest, 88 tests | `ocpy.hydrolight.pb24` is only on ocpy's `pb24` branch, and CI installs ocpy's main | the workflow installs `ocpy@pb24`, until that branch is merged |
+| pytest, 4 tests | CI installs the newest jax; 0.12.2 moves float32 results past the committed references' tolerances (6e-7 to 2e-5 relative), and 0.11.1 does not | the workflow installs `jax<0.12` |
+
+The four jax-sensitive tests are `test_kernel_jit_and_vmap`,
+`test_inelastic_default_regression_close_everywhere`,
+`test_nadir_matches_the_pre_task4_reference` and
+`test_tt2017_variant_is_bit_for_bit_the_pre_m7_model`. No tolerance or
+reference was changed.
+
+**The docs.** A new chapter, `docs/model/o25_nadir.md`, describes
+"O25 (PB24_nadir)": the form, the fit, a worked example on the L23 fixture,
+the PB24 and L23 scores, the inelastic composition of step 8b, the domain
+warnings and the limits. Pages updated to point at it and to stop describing
+three modes: `model/forward.md`, `model/overview.md`, `model/baselines.md`,
+`using/limitations.md`, `using/validation.md`, `index.md`, `references.md`,
+`reports/index.md` (the elastic report is version 1.3 with twelve sections
+and ten figures) and `api.rst` (the PB24 and O25 blurbs).
+
+**Left open.**
+
+- `docs/reports/report_rt_*.md` are generated on every build and listed in
+  `.gitignore`, but both are tracked, so a docs build dirties the tree.
+- `docs/using/limitations.md` quotes the elastic report's §5 "verbatim" with
+  line numbers 201–224. §5 is now at lines 242–268 and has gained one M7
+  parenthetical that the quote lacks.
+- Outside the pages listed above, the docs site still describes the model
+  as it was at M4–M5. M7's and M8's changes to `mode="ztt"` (the L23 refit,
+  then "ZTT (PB24_nadir)" as its default) are in the report's §9–§10 and
+  were not carried through the chapters. This pass covered the O25 model
+  only.
+- `robust.rt.asymptotic`, `robust.rt.phase`, `robust.rt.data.pb24_cache`,
+  `robust.rt.data.pb24_eigen` and `robust.pace.noise` are not on the API page.
+
 ## 8. Cross-cutting conventions (as implemented)
 
 ### 8.0 The frozen `forward` API (M5 task 15)
@@ -2335,6 +4544,13 @@ changes by accident.
 - Changing the **return convention**: `forward` returns above-water `Rrs`, and the
   subsurface counterpart is the separately named `hybrid.rrs_forward`. Scoring happens in
   `rrs` (design §6), so the two must never be confused.
+
+**Edits made under the freeze.** M9 (Q33 (c), §7d.6) appended `"o25_nadir"`
+to `MODES`, an opt-in analytic mode. No existing mode, default or number
+changed, and the pins in `test_env.py` were edited in the same change.
+Step 8b of M9 (§7d.8) let `mode="o25_nadir"` accept `inelastic`, which had
+raised `ValueError` since step 6b. The signature, `MODES` and every
+existing output are unchanged; `hybrid.INELASTIC_THETA_S_MAX` was added.
 
 **What an audit of the freeze found, and what closed it.** A signature pin is worth less
 than it looks, because the ways a downstream caller actually gets hurt mostly leave the
@@ -2412,19 +4628,42 @@ robust/
   __init__.py          ✅ package root (pre-existing)
   rt/
     __init__.py        ✅ submodule imports + forward() re-export
-    conventions.py     ✅ M1  A/B, Rrs<->rrs, grid, bb_w, validators
+    conventions.py     ✅ M1  A/B, Rrs<->rrs, grid, bb_w, validators;
+                             M8: FresnelTransfer; M9: the nadir transfer (§7d.1)
     types.py           ✅ M1  IOPs / PhaseParams / Geometry pytrees
     data/
       __init__.py      ✅ re-exports l23
-      l23.py           ✅ M1  L23 elastic batches + seeded splits
-    ztt.py             ✅ M2  ZTT; µ∞ from TT2017 pending Eq. (8) coeffs
-    emulator.py        ✅ M3  relative-δ Flax MLP + Optax training, save/load
+      l23.py           ✅ M1  L23 elastic batches + seeded splits;
+                             M7: depth-profile product, FF fields (§7b.5-6)
+      pb24.py          ✅ M5  PB24 batches; M8: on the caches, above-water
+                             geometry, Fresnel check, saved splits (§7c.3);
+                             M9: NadirBatch, load_nadir, split_realisations (§7d.1)
+      pb24_cache.py    ✅ M8  PB24 memmap caches: build/open/verify (§7c.2)
+      pb24_eigen.py    ✅ M8  the eigen µ∞ product: save/load (§7c.6)
+    ztt.py             ✅ M2  ZTT; M7: variant="l23" (default) / "tt2017",
+                             µ∞/µd refits, closure µ∞, clamps (§7b.7-9);
+                             M8: variant="pb24", the H table (§7c.8), the
+                             angular refit + floor, angular_model= (§7c.9)
+    phase.py           ✅ M7  Fournier–Forand (Mobley 2002), L23 FF mixture
+    asymptotic.py      ✅ M7  µ∞ from the asymptotic RTE eigenproblem (fitting-only); M8 KernelGrid (§7c.6)
+    emulator.py        ✅ M3  relative-δ Flax MLP + Optax training, save/load;
+                             M7: backbone_variant (§7b.8)
     hybrid.py          ✅ M3  forward()/rrs_forward(), MODES, DomainWarning,
-                             on_out_of_domain policy (M4)
-    validation.py      ✅ M4  rrms(); per-λ/zenith/B_p, throughput, grads
-    baselines.py       ✅ M4  standard Gordon + O25 refit (PR05: see §6.4)
+                             on_out_of_domain policy (M4); M9: mode
+                             "o25_nadir" (opt-in, §7d.6), with inelastic
+                             composed in Rrs (step 8b, §7d.8)
+    validation.py      ✅ M4  rrms(); per-λ/zenith/B_p, throughput, grads;
+                             M9: error_stats, nadir_summary, l23_zenith_scores (§7d.1)
+    baselines.py       ✅ M2  standard Gordon (PR05: see §6.4); O25 moved out in M9
+    o25.py             ✅ M4  O25 (moved from baselines in M9, §7d.1): the L23
+                             refit, O25Table, fit_o25_table(rrs_max=),
+                             o25_published_table (§7c.5); M9 task 5:
+                             "O25 (PB24_nadir)", Rrs_o25_nadir /
+                             rrs_o25_nadir, O25_PB24_NADIR_* (§7d.5);
+                             o25_nadir_Rrs_to_rrs (step 8b, §7d.8)
     files/
       emulator_l23.npz ✅ M3  trained MLP(16,16) weights (6.5 kB, committed)
+      diffuse_fraction_pb24.npz ✅ M8 PB24's H(θs′, λ), 10 × 451 (17 kB; §7c.8)
   tests/
     __init__.py        ✅
     conftest.py        ✅ needs_l23 marker, jax_x64 fixture
@@ -2438,10 +4677,48 @@ robust/
     test_emulator.py   ✅ 29 tests — M3 task 1
     test_hybrid.py     ✅ 22 tests — M3 task 2 (the strengthened gate)
     files/l23_small.npz ✅ 213 kB, 50 scenes x 3 zeniths (raw fields)
+    files/l23_profile_fixture.npz ✅ M7 556 kB, 16 scenes x 8 depths x 3 zeniths
+    test_l23_profiles.py ✅ M7 14 tests — task 1
+    test_phase.py      ✅ M7 28 tests — task 2
+    test_asymptotic.py ✅ M7 16 tests — task 3
+    test_ztt_l23.py    ✅ M7 34 tests — tasks 3-6 (incl. the acceptance gate)
+    test_ztt_pb24.py   ✅ M8 25 tests — task 8a (the PB24 fit, the H table)
+    test_ztt_pb24_angular.py ✅ M8 18 tests — task 8b (Ψ_KLu/f_L refit, the floor, D-space gates)
+    test_ztt_pb24_nadir.py   ✅ M8 15 tests — task 9b–9c (the default variant: probes, gate and decision record, DomainWarnings)
+    test_pb24_cache.py ✅ M8 24 tests — task 2
+    test_pb24.py       ✅ M5; M8 60 tests — task 3 (above-water geometry)
+    files/pb24_cache_small.zip ✅ M8 2.2 MB zip, 3 realisations, 4-D at every 10th band
+    files/ztt_nadir_reference.npz ✅ M8 pre-task-4 nadir outputs (θv = 0 bit-identity gate)
+    test_o25_published.py ✅ M8 15 tests — task 5 (published LUT reader, rrs_max)
+    test_o25.py        ✅ M9 the O25 half of test_baselines.py, moved (§7d.1)
+    test_pb24_nadir.py ✅ M9 the nadir batch, scoring and transfer (§7d.1)
+    test_o25_nadir.py  ✅ M9 the objectives, run_o25_nadir.py end to end (§7d.2)
+    test_o25_pb24_nadir.py ✅ M9 28 tests — "O25 (PB24_nadir)": constants, probes, gradients (§7d.5); the gate (§7d.6)
+    test_o25_nadir_inelastic.py ✅ M9 step 8b: o25_nadir with inelastic, on the L23 fixture (§7d.8)
 
 design/py/
   train_emulator.py          ✅ M3 real training run (~60 s; --dry-run, --out)
   run_validation.py          ✅ M4 the §6 protocol; writes design/validation/
+  build_l23_profile_product.py ✅ M7 caches the profile product; coverage figure
+  fit_ztt_l23.py             ✅ M7 µ∞ (eigen), µd, closure fits; --check
+  fit_ztt_pb24.py            ✅ M8 task 8a H table, µd, µ∞ fitted to PB24 → ztt_pb24/fit_*; --check
+  fit_ztt_pb24_angular.py    ✅ M8 task 8b D1, D2, the Ψ_KLu/f_L refit in D-space → ztt_pb24/angular_*; --check
+  fit_ztt_pb24_nadir.py      ✅ M8 task 9b–9c "ZTT (PB24_nadir)" scored (ladder, gate, domain, Rrs, L23) + the measured-K_Lu fit as a record → ztt_pb24/nadir_*; --check
+  run_ztt_l23.py             ✅ M7 the ladder + acceptance gate
+  explore_mu_inf_eigen.py    ✅ M7 exploratory (Q13 evidence), not pipeline
+  build_pb24_cache.py        ✅ M8 builds/verifies the PB24 cache; --check, --rebuild-check
+  run_pb24_baseline.py       ✅ M8 task 6 baseline on PB24 → ztt_pb24/baseline_*; --check
+  make_pb24_splits.py        ✅ M8 the saved PB24 splits (splits.json/.md); --check
+  check_pb24_geometry.py     ✅ M8 Fresnel check (all 5000) + interpolation error
+  fit_surface_fresnel.py     ✅ M8 FresnelTransfer fit + held-out table (surface_fresnel.md/.csv); --check
+  gen_ztt_nadir_reference.py ✅ M8 writes ztt_nadir_reference.npz (run on the pre-change tree)
+  reproduce_o25.py           ✅ M8 O25 paper-recipe refit vs published LUT + published score; --check
+  run_o25_nadir.py           ✅ M9 task 2 O25 node tables at nadir under eight objectives → o25_nadir/baseline_*; --check
+  ceilings_o25_nadir.py      ✅ M9 task 3 ceilings, bb_w cost, the θs polynomial → o25_nadir/ceilings_*, poly_*; --check
+  fit_o25_nadir.py           ✅ M9 task 5 fit "O25 (PB24_nadir)" → o25_nadir/pb24_nadir_*; --check
+  accept_o25_nadir.py        ✅ M9 task 6 the acceptance gate (passed) → o25_nadir/acceptance_*; --check
+  o25_nadir_inelastic_l23.py ✅ M9 step 8b o25_nadir + inelastic on L23 → o25_nadir/inelastic_l23.*; --check
+design/ztt_l23/              ✅ M7 coefficients, metrics, probes, ladder, figures
 design/validation/
   metrics.md                 ✅ M4 every model x split, per zenith, per B_p bin
   metrics.csv                ✅ M4 the same table, machine-readable
@@ -2455,6 +4732,7 @@ notebooks/RT/
   rt_elastic_coding_3.ipynb  ✅ M2 explainer (executed, 3 figures)
   rt_elastic_coding_4.ipynb  ✅ M3 explainer (executed, 6 figures)
   rt_elastic_coding_5.ipynb  ✅ M4 explainer (executed, 3 figures)
+  rt_fit_ztt_l23.ipynb       ✅ M7 explainer (executed, 17 cells, 3 figures)
 
 .github/workflows/
   ci.yml                     ✅ pytest (py3.12, py3.14) + ruff check/format

@@ -101,6 +101,14 @@ at a zenith held out of their training, $\varphi_C$ generalisation is linear by
 construction with truth at only one value ($\varphi_C = 0.02$), and
 wavelengths below 400 nm are outside the supported domain.
 
+Since those reports were first written the package has also gained a
+separate, **opt-in analytic model for nadir viewing**, "O25 (PB24_nadir)": the
+four-coefficient form of Pitarch et al. (2025) fitted on the PB24 HydroLight
+release. Held out there it reads **1.16 % median error in $R_{rs}$**, three
+to four times better than the analytic ZTT backbone, with no phase-function
+input. It is nadir-only, fitted for suns up to 70°, and it does not replace
+the default; {doc}`model/o25_nadir` describes it.
+
 Every number above was measured, and the measurements live in two reports in
 the repository — `reports/report_rt_elastic_model.md` (executive summary and
 §5, limitations) and `reports/report_rt_inelastic_model.md` (executive summary,

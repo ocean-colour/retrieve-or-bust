@@ -29,7 +29,9 @@ $$
 
 {func}`~robust.rt.hybrid.forward` is literally
 {func}`~robust.rt.conventions.rrs_to_Rrs` applied to
-{func}`~robust.rt.hybrid.rrs_forward`; both take the same arguments. Use
+{func}`~robust.rt.hybrid.rrs_forward`; both take the same arguments. (The one
+exception is `mode='o25_nadir'`, below: that model is defined above the
+surface, so there `forward` is the primitive and `rrs_forward` converts down.) Use
 `forward` for the above-water quantity an instrument would see, and
 `rrs_forward` when the parts must sum and for **all scoring**
 ([`design/rt_elastic_model.md`](gh:design/rt_elastic_model.md) §6).
@@ -39,10 +41,10 @@ The three positional arguments are the pytrees of {mod}`robust.rt.types` —
 {class}`~robust.rt.types.Geometry` — plus an optional `wave` that defaults to
 the canonical grid. Everything after `mode` is keyword-only.
 
-## The three modes
+## The modes
 
-`mode` selects how much of the elastic half runs, so all three configurations
-compare on identical splits rather than on separately prepared data
+`mode` selects how much of the elastic half runs, so the three hybrid
+configurations (and the one stand-alone analytic model) compare on identical splits rather than on separately prepared data
 ([`design/rt_elastic_model.md`](gh:design/rt_elastic_model.md) §4.5). The
 values are {data}`~robust.rt.hybrid.MODES`:
 
@@ -58,7 +60,19 @@ values are {data}`~robust.rt.hybrid.MODES`:
 
 `'hybrid'`
 : $r_{rs}^{\mathrm{ZTT}} + \Delta r_{rs}$ — the default, and the model every
-  accuracy number on this site refers to.
+  accuracy number on this site refers to, apart from those of `'o25_nadir'`.
+
+`'o25_nadir'`
+: *(Opt-in.)* "O25 (PB24_nadir)" alone: the O25 form (Pitarch et al. 2025)
+  fitted at nadir on PB24, each coefficient a cubic in the refracted sun. It
+  is a separate analytic model, not a part of the hybrid: no emulator, no
+  phase-function input, nadir only, θs ≤ 70° (a `DomainWarning` otherwise).
+  `forward` returns exactly {func}`robust.rt.o25.Rrs_o25_nadir`, and
+  `rrs_forward` converts that with the shipped downwelling Fresnel transfer,
+  not the nadir constants. Held out on PB24 it reads 1.16 % median in
+  $R_{rs}$. It accepts `inelastic=`: the Raman and fluorescence terms are
+  composed onto its $R_{rs}$ directly (0.67 % median on L23 against the full
+  inelastic truth; θs > 60° warns). {doc}`o25_nadir` is the full treatment.
 
 A `mode` outside that tuple raises rather than silently defaulting, because a
 typo'd mode returning the hybrid would corrupt a comparison table with no
@@ -66,14 +80,14 @@ visible symptom:
 
 ```text
 >>> forward(iops, phase_params, geometry, wave, "quadratic")
-ValueError: forward: mode must be one of ('ztt', 'emulator', 'hybrid'); got 'quadratic'
+ValueError: forward: mode must be one of ('ztt', 'emulator', 'hybrid', 'o25_nadir'); got 'quadratic'
 ```
 
 ## Which space the arithmetic happens in
 
 **Additivity holds exactly in $r_{rs}$ space and fails in $R_{rs}$ space.** The
-correction is defined and trained below the surface, so the three modes sum
-there; the air–water interface $R_{rs} = A\,r_{rs}/(1 - B\,r_{rs})$ is
+correction is defined and trained below the surface, so `'ztt'` and
+`'emulator'` sum to `'hybrid'` there; the air–water interface $R_{rs} = A\,r_{rs}/(1 - B\,r_{rs})$ is
 non-linear, so they do not sum above it. Measured on the first fixture scene at
 440 nm:
 

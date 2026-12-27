@@ -348,6 +348,29 @@ order of magnitude worse than the −4.2 % analytic backbone it corrects. It has
 its own section on {doc}`limitations` and is discussed where the heads are
 documented ({doc}`../model/corrections`).
 
+## A separate gate: O25 (PB24_nadir)
+
+The opt-in nadir model ({doc}`../model/o25_nadir`) is not scored by anything
+above. It has its own gate, written before the model was fitted and scored
+on **PB24**, in $R_{rs}$, as the median absolute relative error over the 1,000
+held-out realisations at nadir, suns 0–70°, all 451 bands:
+
+| clause | bar | measured |
+|---|---|---|
+| window median | ≤ 1.21 %, within 0.05 pp of the per-sun table (1.163 %) | 1.165 % |
+| $\theta_s = 0$ median | the same | 1.163 % |
+| 90th percentile | ≤ 4 % | 3.78 % |
+| non-physical values | none | none |
+| L23 rRMS, pooled and at each of 0° / 30° / 60° | < 2.90 % | 1.44 %; 0.86 / 1.12 / 2.06 % |
+
+The metric differs from the rest of this page on purpose: the model is defined
+above the surface, and PB24's $R_{rs}$ spans four decades, where a median is
+the honest summary. `design/py/accept_o25_nadir.py --check` reruns the gate
+byte for byte (it needs the PB24 cache), and
+[`design/o25_nadir/acceptance_metrics.md`](gh:design/o25_nadir/acceptance_metrics.md)
+is its output. With the inelastic terms on, the model is scored on L23 by
+`design/py/o25_nadir_inelastic_l23.py`; that score is reported, not gated.
+
 ## Running it yourself
 
 The acceptance gate is seven tests in `robust/tests/test_inelastic_validation.py`,

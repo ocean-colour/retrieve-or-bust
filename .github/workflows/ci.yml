@@ -39,16 +39,29 @@ jobs:
       # the test suite imports. Installing only what the tests actually use keeps
       # CI fast and makes a red build mean "our code broke", not "a geospatial
       # wheel failed to build". CPU-only JAX: the plain wheel is CPU on Linux.
+      #
+      # jax is held below 0.12. The committed float32 reference outputs (the
+      # closeness tiers of the hash pins, the pre-task-4 ZTT nadir reference,
+      # the pre-M7 "tt2017" hash) were made with jax 0.11, and jax 0.12 moves
+      # float32 results by more than their tolerances: measured 2026-12-25 on
+      # one machine, four tests fail under 0.12.2 (differences of 6e-7 to
+      # 2e-5 relative) and pass under 0.11.1. Lift the bound only together
+      # with a deliberate re-baseline of those references.
       - name: Install test dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install jax flax optax jaxtyping numpy scipy xarray pytest
+          pip install "jax<0.12" flax optax jaxtyping numpy scipy xarray pytest
 
       # ocpy supplies the Loisel+2023 loader that robust.rt.data.l23 builds on
       # (M1 onward). --no-deps for the reason above: robust only touches
       # ocpy.hydrolight.loisel23, which needs numpy + xarray, already installed.
-      - name: Install ocpy (L23 loader), without its heavy extras
-        run: pip install --no-deps git+https://github.com/ocean-colour/ocpy
+      #
+      # The `pb24` branch, not main: robust.rt.data.pb24 (M8) imports
+      # ocpy.hydrolight.pb24, which exists only on that branch until it is
+      # merged. With ocpy's main, 88 tests fail or error at import. Drop the
+      # `@pb24` once ocpy's main carries the module.
+      - name: Install ocpy (L23 and PB24 loaders), without its heavy extras
+        run: pip install --no-deps git+https://github.com/ocean-colour/ocpy@pb24
 
       - name: Install the package
         run: pip install -e . --no-deps
